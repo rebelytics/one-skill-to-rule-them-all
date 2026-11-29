@@ -81,11 +81,13 @@ else
     for (i = 1; i <= n; i++) { p = x[i] + 0; q = y[i] + 0; if (p > q) {print 1; exit} if (p < q) {print 0; exit} } print 0}')
   [ "$newer" = 0 ] || { echo "BIN REFUSED — installed $iv is newer than .bin/MANIFEST verified_against $va: refresh .bin/ from the installed scripts (weekly-review.md, Step 1 gate), then re-run" >&2; exit 3; }
 fi
-digest_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -c1-64; }
+# Read from stdin: sha256sum prefixes its line with a backslash when the file
+# NAME holds one (a Windows path), which shifted the cut digest by one byte.
+digest_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -c1-64; }
 for f in "$bin"/*.sh "$bin"/*.py; do
   [ -e "$f" ] || continue
   n=${f##*/}
-  want=$(awk -v n="$n" '{p=$2; sub(/^\*/, "", p); sub(/.*\//, "", p); if (p == n) {print $1; exit}}' "$dig")
+  want=$(awk -v n="$n" '{h=$1; sub(/^\\/, "", h); p=$2; sub(/^\*/, "", p); sub(/.*[\/\\]/, "", p); if (p == n) {print h; exit}}' "$dig")
   [ -n "$want" ] || { echo "BIN REFUSED — $n has no digest in the installed set ($dig): a stale .bin/, or a file the install does not ship" >&2; exit 3; }
   [ "$want" = "$(digest_of "$f")" ] || { echo "BIN REFUSED — $n differs from the installed script: refresh .bin/ from the installed scripts (weekly-review.md, Step 1 gate), then re-run" >&2; exit 3; }
 done
