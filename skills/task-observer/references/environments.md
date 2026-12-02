@@ -1369,6 +1369,19 @@ protocol's assumptions (the pin, the permission model, the hooks) do not
 hold, and a log it writes is a shard ("Before creating a log, search for
 one").
 
+**A tool can also read the instruction file itself.** Some agent tools
+read the user-level `CLAUDE.md` as their own global rules file when they
+have none of their own: OpenCode does when `~/.config/opencode/AGENTS.md`
+is absent. The activation block then reaches that tool's model as an
+instruction, whatever the skills folder holds, and the model tries to load
+the skill and run the lookup line against the workspace. Give that tool
+its own global instruction file (for OpenCode, `~/.config/opencode/AGENTS.md`,
+saying the Claude Code instructions do not apply there), or use its setting
+that stops it reading Claude Code files (for OpenCode,
+`OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` skips every `CLAUDE.md` and
+`OPENCODE_DISABLE_CLAUDE_CODE=1` also skips `.claude` skills). When the
+block is installed, check which other tools on the machine read that file.
+
 ### Two harness behaviours that block the protocol rather than break it
 
 **A command-shape guard can refuse a read-only call.** Some setups run a
