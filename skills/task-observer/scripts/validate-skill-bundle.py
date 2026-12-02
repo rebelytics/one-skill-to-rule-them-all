@@ -2311,6 +2311,7 @@ def _scan_run(args, cwd, home, extra_env=None, path_prefix=None):
     env = {k: v for k, v in os.environ.items() if k not in ("TASK_OBSERVER_WORKSPACE", "CLAUDE_CONFIG_DIR",
                                                             "TASK_OBSERVER_SEARCH_SECONDS")}
     env["HOME"] = str(home)
+    env["TASK_OBSERVER_SEARCH_SECONDS"] = "60"   # the selftest's own limit: a busy temp folder must not decide a check
     env.update(extra_env or {})
     if path_prefix:
         env["PATH"] = str(path_prefix) + os.pathsep + env.get("PATH", "")
@@ -2410,6 +2411,19 @@ def scan_home_parent_ok():
               and f"{home}/a/p2=0 last=none" in line and "/p3=" not in line and "/p4=" not in line
               and "/other user/" not in line)
         return ok, f"exit {rc}, line {line!r}"
+
+
+def _can_symlink():
+    """False where the OS refuses os.symlink (Windows without Developer Mode
+    or administrator rights): the checks that build symlinks are skipped and
+    counted, never failed."""
+    import os
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            os.symlink(d, os.path.join(d, "probe"))
+            return True
+        except (OSError, NotImplementedError):
+            return False
 
 
 def scan_spellings_ok():
@@ -3461,7 +3475,9 @@ POINTER_FIXTURES = [
 
 
 def selftest():
-    bad = total = 0
+    bad = total = skipped = 0
+    links = _can_symlink()
+    NOLINK = " (skipped: no privilege to create symbolic links)"
     for name, lines, trig, sidecar, want, avoid in REF_SHAPE_FIXTURES:
         fails = ref_shape_case(lines, trig, sidecar)
         ok = (not fails) if want is None else any(want in f for f in fails)
@@ -3692,10 +3708,14 @@ def selftest():
                           scan_home_parent_ok),
                          ("two spellings of one directory are one log in the sibling listing, the root in its pinned spelling",
                           scan_spellings_ok)):
+            if fn is scan_spellings_ok and not links:
+                skipped += 1; print(f"skip scan script: {name}{NOLINK}"); continue
             ok, detail = fn()
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} scan script: {name}" + ("" if ok else f" ({detail})"))
         for name, scenario, want in SCAN_ANCHOR_FIXTURES:
+            if not links:
+                skipped += 1; print(f"skip scan script: {name}{NOLINK}"); continue
             ok, detail = scan_anchor_ok(scenario, want)
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} scan script: {name}" + ("" if ok else f" ({detail})"))
@@ -3878,7 +3898,8 @@ def selftest():
     else:
         bad += 1; total += 1
         print(f"FAIL migrate-log: {MIGRATE_SCRIPT.name} missing beside this file")
-    print(f"selftest: {total - bad}/{total} passed")
+    print(f"selftest: {total - bad}/{total} passed"
+          + (f", {skipped} skipped (no privilege to create symbolic links)" if skipped else ""))
     return 1 if bad else 0
 
 
