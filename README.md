@@ -4,9 +4,9 @@
 
 **Why "One Skill to Rule Them All"?** The slogan doesn't claim this is the best skill. It couldn't be: a meta-skill is useless without the skills it watches over. It describes what Task Observer does: keep an eye on how all your other skills are working and suggest improvements. You decide which changes are installed.
 
-This meta-skill has **logged over 2,500 observations across my 89 skills**, most of which were turned into skill improvements. The majority of my 89 skills were themselves created based on observations by the meta-skill.
+This meta-skill has **logged over 2,600 observations across my 88 skills**, most of which were turned into skill improvements. The majority of my 88 skills were themselves created based on observations by the meta-skill.
 
-The current version of task-observer also includes improvements from over 100 contributors, each credited as an author or co-author in the commit history, and over 390 issues and pull requests have been closed. Without these contributions, the project wouldn't be half as good as it is today.
+The current version of task-observer also includes improvements from over 100 contributors, each credited as an author or co-author in the commit history, and over 400 issues and pull requests have been closed. Without these contributions, the project wouldn't be half as good as it is today.
 
 **Want to support the project? It's not about money — read [how you can help](SUPPORT.md).**
 
@@ -199,6 +199,7 @@ task-observer is indexed in these community lists and skill directories:
 - [hotskills.dev](https://hotskills.dev/skill/rebelytics-one-skill-to-rule-them-all/)
 - [ToolPassed](https://toolpassed.com/skills/one-skill-to-rule-them-all/)
 - [QAI](https://qai.io/skills/rebelytics/one-skill-to-rule-them-all/task-observer)
+- [vibecode.kr](https://vibecode.kr/skills/task-observer-one-skill-to-rule-them-all)
 
 ## Recommended by
 
@@ -233,6 +234,7 @@ I would like to thank the following creators, platforms, publications, companies
 - Hudson Brendon: [https://gist.github.com/hudsonbrendon/818e84cd81bcc215a3ad00286b04af82](https://gist.github.com/hudsonbrendon/818e84cd81bcc215a3ad00286b04af82)
 - IA IRL: [https://www.tiktok.com/@ia_irl/video/7665714151305547030](https://www.tiktok.com/@ia_irl/video/7665714151305547030)
 - Ozzibig.ai: [https://www.tiktok.com/@ozzibig/video/7662484018075634976](https://www.tiktok.com/@ozzibig/video/7662484018075634976)
+- Mohamed El Adly: [https://mohamedeladly.com/blog/claude-code-free-plugins](https://mohamedeladly.com/blog/claude-code-free-plugins)
 - Danielgpt2: [https://www.tiktok.com/@danielgpt2/photo/7663796072724172054](https://www.tiktok.com/@danielgpt2/photo/7663796072724172054)
 - Doit.systemIA: [https://www.youtube.com/shorts/535GKrg1E08](https://www.youtube.com/shorts/535GKrg1E08)
 - Erfan Yousefi: [https://codenight.ir/articles/claude-code-plugins](https://codenight.ir/articles/claude-code-plugins)
