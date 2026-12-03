@@ -2755,6 +2755,10 @@ BINCHECK_FIXTURES = [
      "BIN REFUSED — '../outside.sh' is not a plain script name"),
     ("an absolute script path is refused, nothing runs", "abspath", 3, "", "is not a plain script name"),
     ("a name outside the .sh/.py set the digests cover is refused", "noext", 3, "", "is not a .sh or .py file"),
+    ("a digests file naming Windows paths (C:\\inst\\scripts\\hello.sh): the script runs", "bsname", 0, "hello a b", ""),
+    ("a digests line in sha256sum's escaped form for a backslash name (\\<digest> *C:\\\\…): the script runs",
+     "escaped", 0, "hello a b", ""),
+    ("the escaped form with a .bin/ copy that differs: still refused", "escdiffers", 3, "", "BIN REFUSED — hello.sh differs"),
 ]
 
 
@@ -2769,7 +2773,7 @@ def bincheck_case(scenario):
         installed.mkdir()
         (installed / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
         (bin_dir / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
-        if scenario == "differs":
+        if scenario in ("differs", "escdiffers"):
             (bin_dir / "hello.sh").write_text('echo hello "$@" # older\n', encoding="utf-8")
         if scenario == "extra":
             (bin_dir / "extra.py").write_text("print(1)\n", encoding="utf-8")
@@ -2778,6 +2782,12 @@ def bincheck_case(scenario):
         dig = pathlib.Path(tmp) / "installed.sha256"
         sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p}\n"
                        for p in sorted(installed.iterdir()))
+        if scenario == "bsname":       # a digests file written with Windows paths
+            sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  C:\\inst\\scripts\\{p.name}\n"
+                           for p in sorted(installed.iterdir()))
+        if scenario in ("escaped", "escdiffers"):   # GNU sha256sum on a name holding a backslash:
+            sums = "".join(f"\\{hashlib.sha256(p.read_bytes()).hexdigest()} *C:\\\\inst\\\\scripts\\\\{p.name}\n"
+                           for p in sorted(installed.iterdir()))   # a leading \, every \ doubled
         head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig") else ""
         if scenario == "metaolder":
             head = '  version: "3.9.0"\n'

@@ -216,17 +216,17 @@ d="$root/skill-observations/observation-log"
 # names the resolution so the pin gets fixed.
 resolved=
 case ${root%/} in
-  (*/skill-observations)
+  (*[/\\]skill-observations)
     if [ ! -d "$d" ] && [ -d "${root%/}/observation-log" ]; then
-      root="${root%/}"; root="${root%/skill-observations}"; d="$root/skill-observations/observation-log"
+      root="${root%/}"; root="${root%[/\\]skill-observations}"; d="$root/skill-observations/observation-log"
       resolved="NOTE: root resolved: $root (argument named skill-observations/) — the workspace root is the directory that contains skill-observations/; fix the pin"
     fi ;;
 esac
 if [ ! -d "$d" ]; then
   r="${root%/}"
   case $r in
-    (*/skill-observations/observation-log) why="that is the log itself — pass '${r%/skill-observations/observation-log}', the directory that contains skill-observations/" ;;
-    (*/skill-observations) why="that is skill-observations/ itself — pass '${r%/skill-observations}', the directory that contains it" ;;
+    (*[/\\]skill-observations[/\\]observation-log) why="that is the log itself — pass '${r%[/\\]skill-observations[/\\]observation-log}', the directory that contains skill-observations/" ;;
+    (*[/\\]skill-observations) why="that is skill-observations/ itself — pass '${r%[/\\]skill-observations}', the directory that contains it" ;;
     (*) if [ ! -d "$root" ]; then why="the root does not exist — check the pinned path"
         elif [ -e "$root/skill-observations/log.md" ]; then why="a pre-3.0 log.md and no directory — run the migration (references/migration.md) first"
         elif [ ! -d "$root/skill-observations" ]; then why="no skill-observations/ — a first run: run the Workspace creation command (references/observation-log.md) first, or pass the workspace root"
