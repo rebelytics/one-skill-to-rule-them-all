@@ -21,7 +21,7 @@ environments.md 2365 activation per host, workspace anchoring and scope, bridged
 # split_pending: weekly-review.md past the split line target
 # split_pending: skill-authoring.md past the split line target
 migration.md 270 the pre-3.0 log conversion and a split store: a log.md beside the observation directory; the conformance count over every field the format carries, re-run after a bulk edit
-acting-on-observations.md 87 using an open observation in the current task, the skill-save control, acting in-session; the status write and any other record of the applied ids in one command
+acting-on-observations.md 89 using an open observation in the current task, the skill-save control, acting in-session; the status write and any other record of the applied ids in one command; a loaded observation applied first, the opt-out offered after
 review-slice.md 51 the bounded slice's own entry file, loaded instead of weekly-review.md
 observation-log.md 981 the log layout and frontmatter fields, the id, field and extend helpers with their refusals, archival, quoting, tracked tickets and the quick reference table; the paths absent by design on a healthy install; the use_evidence insert through its script; a workspace guard with no backslash pair, since step 1 runs it inline
 observation-scan.md 588 the session-start scan, its guards, refusals and output shape, the bridged and capped-channel scan, the per-skill lookup at every load, flush triggers; the --brief short form and its status tally; two Skill invocations in a batch take two lookup calls, never one chained call; the --check read-only re-run inside a session

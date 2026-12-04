@@ -197,7 +197,7 @@ glob: under zsh an unmatched glob aborts the whole command, and on an
 empty log it is unmatched in every session.
 
 Apply what the bodies say to the current work — let them change what you
-do in THIS task, with the user's consent at the point of use (`acting-on-observations.md`,
+do in THIS task, applied first and the opt-out offered after (`acting-on-observations.md`,
 "Using an open observation in this task"). Editing the skill file, or writing the rule into any
 other file a later session reads, is acting on the observation and waits
 for the review ("Log, don't act": the test is whether the action leaves a

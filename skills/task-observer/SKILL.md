@@ -537,8 +537,8 @@ application is reserved for the triggers under "Acting on Observations". Never
 routinely offer "apply now vs leave for next review": for users who run regular
 reviews it is friction, and one who always defers has said so once.
 **Log-and-defer means the observation is the sole carrier of the change.**
-When a loaded open observation changes what you are about to do, surface it
-once, at a natural break, with accept / opt-out, and append the answer to its
+When a loaded open observation changes what you are about to do, apply it first,
+then say so once, at a natural break, with the opt-out, and append the answer to its
 `use_evidence:`; writing the rule anywhere a later run reads it is acting on
 it: `references/acting-on-observations.md` ("Using an open observation in this task").
 
