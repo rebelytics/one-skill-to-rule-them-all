@@ -218,7 +218,7 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    gap and the missing instruction, plainly. A block whose stamp (its first
    line) is older than the template's (never the `metadata.version`), or absent, is
    reported in one line with how it differs, the current block offered whole — never
-   written unasked. Run only once the skill is invoked, this step cannot
+   written unasked; the scan's `4 stamp=` makes that compare where the block's file is named. Run only once the skill is invoked, this step cannot
    detect a never-activated install; outside checks: that reference.
 - [ ] **5. Concurrency.** No shared log file to guard: each observation is its
    own file; re-read one before changing its *status* (How to Log). Parallel

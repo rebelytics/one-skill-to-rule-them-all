@@ -253,6 +253,19 @@ copy of the skill and upgrade them together, then diff each installed
 block against this template; a block copied without its stamp line is read
 as unstamped.
 
+**Name the block's file once, and the scan compares the stamps.** The
+comparison is between two values that both sit in files, so the scan
+makes it: write the absolute path of the instruction file holding the
+block as the one line of `skill-observations/activation-file.txt` when
+the block is installed (or set `TASK_OBSERVER_ACTIVATION_FILE` where the
+environment is the user's own). The scan then reads the first stamp line
+there and in this file, records `4 stamp=block vA = template vA` in the
+session-start record, and prints a `DUE:` line when the block's stamp
+is older or missing; step 4 copies that result. With no file named the
+record reads `4 stamp=not compared` and step 4 compares by hand: after an
+unattended update, a check each session makes by reading is made by some
+and assumed by the rest.
+
 **Before writing a user-scope block, list its non-interactive consumers.**
 A block in a user-level instruction file reaches every run that file
 loads, not only the sessions a person watches: scripts calling the CLI

@@ -135,7 +135,11 @@
 #   YYYY-MM-DD HH:MM [<cwd's last segment>] session-start scan: files=N parsed=N principles=N
 # and one to skill-observations/session-starts.log (also printed), the
 # checklist items it can measure:
-#   YYYY-MM-DD HH:MM [<label>] session start: 1 storage=… 2 scan=… 3 review=… 6 staged=… 7 log=…
+#   YYYY-MM-DD HH:MM [<label>] session start: 1 storage=… 2 scan=… 3 review=… 6 staged=… 7 log=… 4 stamp=…
+# (4 stamp=: the activation block's stamp against the template's, where
+# TASK_OBSERVER_ACTIVATION_FILE or skill-observations/activation-file.txt
+# names the instruction file — a differing or missing stamp is also a DUE
+# line — else `not compared`, and step 4 compares by hand)
 #
 # Exit status:
 #   0  the scan ran (NOTE lines are findings, not failures)
@@ -497,6 +501,39 @@ if [ -e "$mk" ] && [ -n "$ck_k" ] && [ "$((10#$ck_k))" -gt 0 ] && [ -f "$p" ] &&
   p_imp=$(awk "$pa"' a && /imported from starter set/ {n++} END {print n+0}' "$p")
   [ "$p_imp" -eq 0 ] && finding "DUE: starter-set import lost — checkpoints.log records 'starter set ${ck_si#* starter set }' but the Active Principles in cross-cutting-principles.md hold no entry imported from the starter set; redo the import from the entry numbers on that line, or re-offer the reconciliation (references/starter-principles.md, How to import)"
 fi
+# Activation block stamp (Session Start step 4): both values sit in files,
+# so the scan compares them instead of leaving it to each session. The
+# instruction file holding the block is named by TASK_OBSERVER_ACTIVATION_FILE,
+# else by the first line of skill-observations/activation-file.txt; the
+# template is references/environments.md of the installed skill. Either
+# side unknown or unreadable: stamp=not compared, and step 4 compares by
+# hand. The result rides in the session-start record as `4 stamp=`.
+read_stamp() {  # the X.Y.Z of the first activation-block stamp line in $1
+  awk '/task-observer activation block/ && /template of v/ { s = $0; sub(/.*template of v/, "", s); sub(/\).*/, "", s); sub(/\r$/, "", s); print s; exit }' "$1" 2>/dev/null
+}
+af="${TASK_OBSERVER_ACTIVATION_FILE:-}"
+[ -n "$af" ] || { [ -r "$root/skill-observations/activation-file.txt" ] && af=$(awk 'NR == 1 { sub(/^\357\273\277/, ""); sub(/\r$/, ""); print; exit }' "$root/skill-observations/activation-file.txt"); }
+tp="${skill_dir:-$(dirname "$0")/..}/references/environments.md"
+tv=; [ -r "$tp" ] && tv=$(read_stamp "$tp")
+stamp="not compared (no activation file named)"
+if [ -n "$af" ]; then
+  if [ ! -r "$af" ]; then
+    stamp="not compared (activation file unreadable: $af)"
+  elif [ -z "$tv" ]; then
+    stamp="not compared (template stamp not readable at $tp)"
+  else
+    bv=$(read_stamp "$af")
+    if [ -z "$bv" ]; then
+      stamp="block unstamped, template v$tv"
+      finding "DUE: activation block in $af carries no stamp line, template v$tv — report it in one line with the paragraphs it lacks and offer the current block (SKILL.md Session Start step 4; references/environments.md, \"The activation block\")"
+    elif [ "$bv" = "$tv" ]; then
+      stamp="block v$bv = template v$tv"
+    else
+      stamp="block v$bv, template v$tv"
+      finding "DUE: activation block stamp v$bv differs from template v$tv in $af — report it in one line with how it differs and offer the current block, the configuration lines kept (SKILL.md Session Start step 4; references/environments.md, \"The activation block\")"
+    fi
+  fi
+fi
 
 # --- the guard: files present and nothing parsed is a broken command ----------
 # The sidecar takes the guard line too: a stale finding file from the previous
@@ -741,8 +778,8 @@ rv=$(sed '1!d' "$root/skill-observations/last-review-date.txt" 2>/dev/null | tr 
 rs=$(sed '1!d' "$root/skill-observations/review-started.txt" 2>/dev/null | tr -d '\r' | cut -c 1-40); rs=${rs:-absent}
 if [ -f "$su/PENDING.md" ]; then sg="manifest $(grep -c . "$su/PENDING.md" | tr -d ' ') lines, $su_n dirs"
 elif [ -d "$su" ]; then sg="no manifest, $su_n dirs"; else sg="none"; fi
-rec=$(printf '%s [%s] session start: 1 storage=%s 2 scan=files %s parsed %s 3 review=last %s, marker %s 6 staged=%s 7 log=%s entries; 4-5 appended by the session' \
-  "$(date '+%F %H:%M')" "${PWD##*/}" "${miss:+missing: $miss}" "$n" "$parsed" "$rv" "$rs" "$sg" "$n")
+rec=$(printf '%s [%s] session start: 1 storage=%s 2 scan=files %s parsed %s 3 review=last %s, marker %s 6 staged=%s 7 log=%s entries 4 stamp=%s; 4-5 appended by the session' \
+  "$(date '+%F %H:%M')" "${PWD##*/}" "${miss:+missing: $miss}" "$n" "$parsed" "$rv" "$rs" "$sg" "$n" "$stamp")
 rec=${rec/1 storage= /1 storage=ok }
 if [ -n "$check" ]; then
   rec="session start: not recorded (--check: a re-run inside a running session writes nothing)"

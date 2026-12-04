@@ -2227,6 +2227,53 @@ def scan_check_ok():
         return ok, f"exit {r.returncode}, files changed {[f for f in before if after[f] != before[f]]}"
 
 
+def scan_stamp_ok():
+    """The scan compares the activation block's stamp with the template's
+    when the instruction file is named (the environment variable, or
+    activation-file.txt): equal → `4 stamp=block vA = template vA`, no DUE;
+    older → a DUE line naming both; no stamp line → a DUE line; nothing
+    named → `4 stamp=not compared`, no DUE."""
+    import os
+    import subprocess
+    import shutil
+    res = {}
+    for case, block, how in (("equal", "(task-observer activation block — template of v3.15.0)\r\nBefore…\n", "env"),
+                             ("older", "(task-observer activation block — template of v3.12.0)\nBefore…\n", "file"),
+                             ("unstamped", "Before the first tool call…\n", "env"),
+                             ("unnamed", None, None)):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "work space"
+            so = root / "skill-observations"
+            (so / "observation-log" / "archive").mkdir(parents=True)
+            (so / "observation-log" / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\n---\n', encoding="utf-8")
+            sk = pathlib.Path(tmp) / "skill" / "references"
+            sk.mkdir(parents=True)
+            (sk / "starter-principles.md").write_text("Starter set version: 5\n", encoding="utf-8")
+            (sk / "environments.md").write_text("text\n```text\n(task-observer activation block — template of v3.15.0)\n```\n",
+                                                 encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k not in ("TASK_OBSERVER_WORKSPACE", "TASK_OBSERVER_ACTIVATION_FILE")}
+            if block is not None:
+                af = pathlib.Path(tmp) / "home rules" / "CLAUDE.md"
+                af.parent.mkdir()
+                af.write_bytes(block.encode("utf-8"))
+                if how == "env":
+                    env["TASK_OBSERVER_ACTIVATION_FILE"] = str(af)
+                else:
+                    (so / "activation-file.txt").write_text("\ufeff" + str(af) + "\r\n", encoding="utf-8")
+            r = subprocess.run([shutil.which("bash") or "bash", str(SCAN_SCRIPT), "--skill-dir", str(sk.parent), str(root)],
+                               cwd=tmp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            rec = (so / "session-starts.log").read_text(encoding="utf-8") if (so / "session-starts.log").is_file() else ""
+            due = [l for l in r.stdout.splitlines() if l.startswith("DUE: activation block")]
+            res[case] = r.returncode == 0 and {
+                "equal": "4 stamp=block v3.15.0 = template v3.15.0;" in rec and not due,
+                "older": "4 stamp=block v3.12.0, template v3.15.0;" in rec and len(due) == 2
+                         and "stamp v3.12.0 differs from template v3.15.0" in due[0],
+                "unstamped": "4 stamp=block unstamped, template v3.15.0;" in rec and len(due) == 2
+                             and "carries no stamp line" in due[0],
+                "unnamed": "4 stamp=not compared (no activation file named);" in rec and not due}[case]
+    return all(res.values()), f"{res}"
+
+
 def scan_wrong_root_ok():
     """A root with no observation-log/ under it is refused by name before any
     command runs: the log's own directory, skill-observations/, a directory
@@ -3916,6 +3963,8 @@ def selftest():
                          ("an argument after the root is refused by name, nothing written", scan_trailing_ok),
                          ("--entries-to leaving its file empty beside files: N > 0 is a broken run, exit 3", scan_entries_empty_ok),
                          ("the end line names VERSION, equal to the skill's metadata.version", scan_version_ok),
+                         ("the activation block's stamp against the template's: equal, older, unstamped, no file named",
+                          scan_stamp_ok),
                          ("--check: the same findings and entries, nothing written, the start scan's files untouched",
                           scan_check_ok),
                          ("a root with no observation log under it is refused by name, nothing written", scan_wrong_root_ok),
