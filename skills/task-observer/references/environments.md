@@ -1837,9 +1837,9 @@ per resolved file where the host offers a move tool; where it offers none,
 leave resolved files for a session with a shell — a copy beside the
 original is what the scan reports as RESURRECTED. Record the missing shell
 once per session as one `checkpoints.log` line (for example
-`<date> <time> [<label>] no device shell — file-tool write path`) and never
-announce it in chat, unless a step the user asked for cannot be done
-without one. The shell can fail alone while the other device tools work:
+`<date> <time> [<label>] no device shell — file-tool write path`); the
+reply mentions it when a step the user asked for needs a shell, and
+otherwise that line is the record the user reads. The shell can fail alone while the other device tools work:
 a shell call that fails (an `echo ok` included) while a listing of the
 workspace succeeds is this case, not a lost bridge. Where the file tools
 are stage and commit rather than read and edit, the scan runs read-only on

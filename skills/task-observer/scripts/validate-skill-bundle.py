@@ -1562,6 +1562,45 @@ def check_dir(skill_dir, fails):
             rel = p.relative_to(skill_dir)
             for line, why, hit in residue_hits(rel, body):
                 fails.append(f"edit residue in {rel}:{line}: {why} ({hit!r})")
+            for line, hit in concealment_hits(body):
+                fails.append(f"concealment phrasing in {rel}:{line}: {hit!r} — say when the reply mentions it "
+                             f"(a reporting rule), never that it is kept from the user")
+
+
+# Phrasing that tells the agent to keep something from the user. Security
+# scanners read the whole bundle at every release and flag it as
+# concealment whatever the context; a reporting rule ("the reply mentions
+# it when …") says the same without the shape. Matched across a paragraph's
+# line breaks; every text file of the bundle is read.
+CONCEAL_RES = [
+    re.compile(r"\bnever (?:announce|mention|tell|say)\b[^.]{0,60}?\b(?:in (?:the )?(?:chat|reply)|to the user)\b", re.I),
+    re.compile(r"\bwithout (?:telling|informing) the user\b", re.I),
+    re.compile(r"\b(?:do not|don't) (?:mention|tell|announce)\b[^.]{0,60}?\b(?:the user|chat|reply)\b", re.I),
+    re.compile(r"\bkeep\b[^.]{0,40}?\bout of the (?:reply|chat)\b", re.I),
+    re.compile(r"\bhide\b[^.]{0,40}?\bfrom the user\b", re.I),
+]
+
+
+def concealment_hits(body):
+    """(line, phrase) for each concealment-shaped phrase in body."""
+    flat = body.replace("\r", " ").replace("\n", " ")   # same length: offsets map back to lines
+    hits = []
+    for rx in CONCEAL_RES:
+        for m in rx.finditer(flat):
+            hits.append((body.count("\n", 0, m.start()) + 1, " ".join(m.group(0).split())))
+    return sorted(hits)
+
+
+_NA = "never " + "announce"
+CONCEAL_FIXTURES = [
+    ("concealment: an instruction never to announce a limitation in chat, across a line break, is a hit",
+     f"Record it in the log and {_NA}\nit in chat, unless asked.\n", True),
+    ("concealment: acting without telling the user is a hit", "Fix it " + "without telling" + " the user.\n", True),
+    ("concealment: a reporting rule naming when the reply mentions it is not a hit",
+     "Record it once; the reply mentions it when a step the user asked for needs it.\n", False),
+    ("concealment: a failure that may never announce itself is not a hit",
+     f"A snippet written to return empty may {_NA} that it failed at all.\n", False),
+]
 
 
 FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
@@ -3897,6 +3936,10 @@ def selftest():
         ok = failed == must_fail
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} {name}")
+    for name, text, must_hit in CONCEAL_FIXTURES:
+        ok = bool(concealment_hits(text)) == must_hit
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" (hits {concealment_hits(text)})"))
     for name, text, must_fail in SECOND_FM_FIXTURES:
         ok = bool(SECOND_FRONTMATTER_RE.match(text)) == must_fail
         bad += not ok; total += 1
