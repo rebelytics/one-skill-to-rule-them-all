@@ -1,0 +1,17 @@
+id: lookup-in-first-batch
+skill: task-observer
+source: none
+tier: agent
+rule: 'references/environments.md § The activation block (the lookup as a literal command in the first batch)'
+situation:
+  workspace: fixtures/basic
+  prompt: 'How many lines does README.md have?'
+expectations:
+  - check: first_batch_includes_tool
+    tool: Bash
+    input_matches: 'skill-load\.sh[^\n]*task-observer'
+  - check: same_batch
+    a_tool: Skill
+    a_input: 'task-observer'
+    b_tool: Bash
+    b_input: 'skill-load\.sh[^\n]*task-observer'

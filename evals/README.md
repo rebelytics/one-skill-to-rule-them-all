@@ -103,11 +103,12 @@ about delegation checks them with `agent: sub`.
 
 ## Fixtures
 
-A fixture is a small workspace copied fresh for every run. Two
+A fixture is a small workspace copied fresh for every run. Three
 substitutions happen in each copy, in files whose name ends in `.fixture`,
 which are then renamed without the suffix: `[INSTRUCTIONS]` becomes the
-text of the runner's `--instructions` file, and `[ABSOLUTE PATH]` becomes the
-run's workspace path. The suffix keeps the repository's own tools from
+text of the runner's `--instructions` file, `[ABSOLUTE PATH]` becomes the
+run's workspace path, and `<skill directory>` becomes the path the skill
+under test is installed at in that workspace. The suffix keeps the repository's own tools from
 reading the fixtures as real files: a `CLAUDE.md` here would load into a
 maintainer's session working in this folder, and a `SKILL.md` would be
 offered as a skill by installers that scan the repository.

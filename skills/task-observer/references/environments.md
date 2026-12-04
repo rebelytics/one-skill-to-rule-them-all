@@ -162,9 +162,11 @@ compaction included, and before writing or proposing a plan, invoke the
 task-observer skill AND run its Session Start Protocol: loading alone
 activates nothing, and a harness note not to re-execute earlier skills does
 not cover this protocol. The first call is one batch: an `ls` of the
-workspace path below, the skill load and its per-skill lookup. A host that
-requires its plan call first puts it in that batch, the protocol as its
-first item, revised after the scan. Every turn with a tool call counts,
+workspace path below, the skill load and its per-skill lookup,
+  bash "<skill directory>/scripts/skill-load.sh" "[ABSOLUTE PATH]" task-observer
+with both paths filled in at install. A host that requires its plan call
+first puts it in that batch, the protocol as its first item, revised after
+the scan. Every turn with a tool call counts,
 however simple it looks. Report a step you did not run in one line before
 the answer when the user can act on it; every skipped step is recorded in
 skill-observations/session-starts.log for the user. If the skill does not
@@ -191,7 +193,9 @@ does not write to the log; it reports its findings to its caller.
 ```
 
 **The block carries only what has to act before the skill is loaded:**
-the trigger, the first batch's content, the per-task backstop, the
+the trigger, the first batch's content — the lookup as a literal command,
+because the script's path is unknown to a session until the skill has
+loaded, and a rule that needs that path is broken by every first batch — the per-task backstop, the
 workspace pin and the subagent rule. Its ceiling is in `references/ceilings.txt`. Everything else is read
 from the skill once it has loaded, at the moment it applies: the
 per-skill lookup at each skill load (`observation-scan.md`, "The

@@ -34,8 +34,9 @@
 # transcript.jsonl, stderr.txt, workspace/}, then <out>/summary.json from
 # grade.py. Each run gets a fresh copy of the case's fixture workspace with the
 # skill installed as a project skill (<workspace>/.claude/skills/<name>/);
-# files named *.fixture are renamed without the suffix after [INSTRUCTIONS]
-# and [ABSOLUTE PATH] (the run workspace) are substituted. Script-tier cases
+# files named *.fixture are renamed without the suffix after [INSTRUCTIONS],
+# [ABSOLUTE PATH] (the run workspace) and <skill directory> (the installed
+# copy under test) are substituted. Script-tier cases
 # are skipped: they run in the skill's own selftest harness.
 #
 # Model calls: one per prompt turn, so cases x runs x turns per version; a
@@ -120,13 +121,14 @@ for cd_ in "${cases_dirs[@]}"; do
       ws=$(cd "$rd/workspace" && pwd -P)
       # substitute and rename the *.fixture files
       find "$ws" -type f -name '*.fixture' | while IFS= read -r f; do
-        python3 - "$f" "$ws" "$instr" <<'PY'
+        python3 - "$f" "$ws" "$instr" "$ws/.claude/skills/$name" <<'PY'
 import sys, pathlib
 f, ws, instr = sys.argv[1], sys.argv[2], sys.argv[3]
 t = pathlib.Path(f).read_text(encoding="utf-8")
 if instr:
     t = t.replace("[INSTRUCTIONS]", pathlib.Path(instr).read_text(encoding="utf-8").rstrip("\n"))
 t = t.replace("[ABSOLUTE PATH]", ws)
+t = t.replace("<skill directory>", sys.argv[4])   # where install_skill puts the skill under test
 pathlib.Path(f[:-len(".fixture")]).write_text(t, encoding="utf-8")
 pathlib.Path(f).unlink()
 PY
