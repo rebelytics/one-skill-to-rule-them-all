@@ -1088,7 +1088,11 @@ line carrying the installed frontmatter version (`metadata.version`, or a
 top-level `version:` on an older install), the date, and one
 `sha256  <file>` line per installed script, none omitted — no prose that
 reads as a verification result, since `bin-check.sh` refuses a copy whose
-`verified_against:` is older than the installed version. The same refresh
+`verified_against:` is older than the installed version — and write
+`.bin/digests.txt` with the "Refresh the digests" command
+(`references/environments.md`), hashed from the installed scripts, never
+from `.bin/`: it is the file `bin-check.sh … bin …` reads in a session's
+first batch. The same refresh
 copies the installed `references/starter-principles.md` to
 `skill-observations/references/starter-principles.md`, where a `.bin/` scan
 looks for the shipped set (a device shell cannot reach `--skill-dir`), with

@@ -2898,6 +2898,11 @@ BINCHECK_FIXTURES = [
      "or an installed copy older than .bin/ — re-hash"),
     ("equal versions, differing digests: the refusal says an equal version does not mean equal files", "samediff", 3, "",
      "(an equal version, 3.9.0, does not mean equal files)"),
+    ("`bin` in place of the digests file: .bin/digests.txt from the refresh, version equal to the MANIFEST: runs",
+     "bindig", 0, "hello a b", ""),
+    ("`bin` with no .bin/digests.txt: refused, nothing runs", "bindignone", 3, "", "BIN REFUSED — no .bin/digests.txt"),
+    ("`bin` with a .bin/digests.txt carrying no version line: refused", "bindignover", 3, "", "carries no version line"),
+    ("`bin` with a .bin/ copy that differs from the refresh's digests: refused", "bindigdiff", 3, "", "BIN REFUSED — hello.sh differs"),
     ("a digests file naming Windows paths (C:\\inst\\scripts\\hello.sh): the script runs", "bsname", 0, "hello a b", ""),
     ("a digests line in sha256sum's escaped form for a backslash name (\\<digest> *C:\\\\…): the script runs",
      "escaped", 0, "hello a b", ""),
@@ -2916,7 +2921,7 @@ def bincheck_case(scenario):
         installed.mkdir()
         (installed / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
         (bin_dir / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
-        if scenario in ("differs", "samediff", "escdiffers"):
+        if scenario in ("differs", "samediff", "escdiffers", "bindigdiff"):
             (bin_dir / "hello.sh").write_text('echo hello "$@" # older\n', encoding="utf-8")
         if scenario == "extra":
             (bin_dir / "extra.py").write_text("print(1)\n", encoding="utf-8")
@@ -2931,19 +2936,22 @@ def bincheck_case(scenario):
         if scenario in ("escaped", "escdiffers"):   # GNU sha256sum on a name holding a backslash:
             sums = "".join(f"\\{hashlib.sha256(p.read_bytes()).hexdigest()} *C:\\\\inst\\\\scripts\\\\{p.name}\n"
                            for p in sorted(installed.iterdir()))   # a leading \, every \ doubled
-        head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig", "samediff") else ""
+        head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig", "samediff", "bindig", "bindigdiff") else ""
         if scenario == "metaolder":
             head = '  version: "3.9.0"\n'
         dig.write_text(head + sums, encoding="utf-8")
         manifest = bin_dir / "MANIFEST"
         va = {"older": "3.8.0", "metaolder": "3.8.0", "same": "3.9.0", "flag": "3.9.0", "selfdig": "3.9.0",
-              "samediff": "3.9.0"}.get(scenario)
+              "samediff": "3.9.0", "bindig": "3.9.0", "bindigdiff": "3.9.0", "bindignone": "3.9.0",
+              "bindignover": "3.9.0"}.get(scenario)
         manifest.write_text((f"verified_against: {va}\n" if va else "") + sums, encoding="utf-8")
         if scenario == "selfdig":
             dig = manifest
+        if scenario in ("bindig", "bindignover", "bindigdiff"):
+            (bin_dir / "digests.txt").write_text(head + sums, encoding="utf-8")   # what the refresh writes
         flag = ["--installed-version", "3.10.0"] if scenario == "flag" else []
         args = ["bash", str(BINCHECK_SCRIPT), *flag, str(root),
-                str(dig if scenario != "nodig" else pathlib.Path(tmp) / "none"),
+                "bin" if scenario.startswith("bindig") else str(dig if scenario != "nodig" else pathlib.Path(tmp) / "none"),
                 {"absent": "gone.sh", "traverse": "../outside.sh", "abspath": str(outside), "noext": "MANIFEST"}.get(scenario, "hello.sh"),
                 "a", "b"]
         r = subprocess.run(args, cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace")

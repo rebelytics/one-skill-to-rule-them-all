@@ -1772,7 +1772,18 @@ is newer than the MANIFEST's `verified_against:`, or the MANIFEST lacks the
 line, so the install that outdates the copy fails closed; a digests file
 without that version line takes `--installed-version <v>` before `"<root>"`,
 and with neither the version gate is skipped with a note. The check runs at session start, before the
-first `.bin/` script — the scan included — never at the next review. A
+first `.bin/` script — the scan included — never at the next review.
+**The refresh leaves the installed digests on the device.** Every `.bin/`
+refresh also writes `.bin/digests.txt` — the installed version line and
+the installed scripts' digests, hashed where the skill is installed, never
+from `.bin/` — and `bin` in place of the digests file names it, so the
+check and the per-skill lookup ride in the first batch beside the
+workspace listing with no digest pass in another shell first:
+`bash "<root>/skill-observations/.bin/bin-check.sh" "<root>" bin skill-load.sh "<root>" <skill>`.
+Those digests are the install's at the refresh: an install made since is
+caught by `--installed-version <v>` once the session knows the installed
+version, and a scan end line whose version differs from the loaded
+skill's means the refresh is due. A
 refusal has two readings: `.bin/` is stale, or the install this session
 sees is. A long-lived or resumed session can hold a snapshot of the install
 taken before `.bin/` was refreshed from a newer build of the same version,
