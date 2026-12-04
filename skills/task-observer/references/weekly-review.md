@@ -1045,6 +1045,17 @@ a claim, not a state; the check is one `diff-staged.sh` call per skill and runs 
 seconds over a 20-skill batch. The Session Start Protocol (step 6) runs
 the same gate whenever it announces staged updates.
 
+**Locate each live skill by a recursive search on its name, and cite the
+resolved path.** Skills can sit under category folders, so "live copy
+absent" is a verdict only once a recursive search has come back empty
+too. That search carries no `-type d` filter: an install that shares one
+copy through a link — an NTFS junction, which Git Bash reports as a
+link — is invisible to `find -type d -name <skill>`. Search with
+`find "<skills root>" -name "<skill>" \( -type d -o -type l \)`, then
+resolve the hit (`cd "<hit>" && pwd -P`) and name that path in the
+verdict. The staged-copy enumeration in Step 5 keeps `-type d`: staged
+copies are real directories.
+
 **Read the ledger whole before reporting a difference.** An excerpt — the
 list lines, the headings, the hits of a pattern — is a valid way to FIND
 an entry and never a valid input for a verdict about one: a
