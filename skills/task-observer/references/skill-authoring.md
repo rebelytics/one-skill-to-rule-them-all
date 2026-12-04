@@ -1049,6 +1049,25 @@ and never by asking a subagent; and when the question is what a *future*
 session will receive, only a genuinely new session answers it — the
 installing session structurally cannot.
 
+**A genuinely new session from inside this one is a headless CLI run per
+prompt.** Where the harness has a command-line mode, run each eval prompt
+as its own headless session, restricted to read-only tools, in plan mode,
+with no MCP servers and the prompt on stdin (a non-ASCII prompt passed as
+an argument can be garbled by a Windows shell); check the flags against
+the CLI's `--help` of your version first:
+
+```bash
+claude -p --output-format stream-json --verbose --permission-mode plan --allowedTools Skill Read Glob Grep --disallowedTools Bash Edit Write --strict-mcp-config --no-session-persistence < prompt.txt
+```
+
+Assert on the
+`Skill` tool calls in the stream (`tool_use` names and inputs), never on
+the prose answer; read the plan for the behavioural case's expected
+steps; state the cost per run and cap it with the CLI's turn limit where
+it has one. It tests routing and the plan, not the execution of external
+steps, and says so in the record. An eval runner, where the skill has
+one, does the same with isolation and grading built in.
+
 ## Declaring a block's scope mechanically
 
 A section of an instructions file, a skill, or a shared config often applies
