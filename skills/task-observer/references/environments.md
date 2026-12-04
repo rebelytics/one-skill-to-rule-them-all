@@ -181,7 +181,8 @@ incident, each with why it is not an observation), never from memory. The
 reply names what was logged, or that nothing was, in one line; details are
 in that file. It catches a skill that never ran.
 
-The task-observer workspace for this project is:
+The task-observer workspace for this project (the folder that CONTAINS
+skill-observations/, not skill-observations/ itself) is:
   [ABSOLUTE PATH]
 Every path the skill uses derives from that root, never from the working
 directory. A subagent dispatched by a session that runs this protocol, or

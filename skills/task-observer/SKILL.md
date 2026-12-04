@@ -44,7 +44,7 @@ with a YAML frontmatter header per observation, with resolved entries under
 elsewhere. "The observation log" in this skill, and in any skill that
 refers to it, means that directory. Every runnable snippet in this skill
 and its references takes that pinned absolute path, written
-`[ABSOLUTE PATH]` — substitute it when installing, exactly as in the
+`[ABSOLUTE PATH]` — the folder that CONTAINS `skill-observations/`, never that folder itself; substitute it when installing, exactly as in the
 activation block (a relative path reports an empty, clean backlog). **The substituted path routinely
 contains a space**, so every expansion of it stays double-quoted and no
 snippet feeds it through word splitting. **Every snippet here is bash, not
