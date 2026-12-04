@@ -600,6 +600,19 @@ weeks later. The failure shape: a field named for one consumer acquires
 others once the artefact is published, and nothing in the authoring
 workflow reads it from their side.
 
+**A description is read at different lengths, and the shortest reader
+decides what goes first.** A harness listing may cut each description
+short, and the cut can depend on how many skills are installed (one
+report: a few dozen characters in one agent tool with many skills
+installed, where another tool listed the same description whole). So
+whatever decides whether and how the skill applies opens the
+description, and a constraint that must hold in every case also opens
+the body, where it is read once the skill loads. Where a skill must be
+routed reliably in such a harness, a routing line in that harness's own
+instructions file does what a truncated description cannot. Check the
+listing your harness shows, with your skill count, rather than trusting
+a fixed figure.
+
 **The description is written in the third person** — what the skill does
 and when to load it ("Audits X whenever Y is mentioned"), never addressed
 to "you": it sits beside every other installed description in the
