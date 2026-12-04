@@ -1677,7 +1677,14 @@ the summary carries.
    **safe-to-main** (doc-level fixes, bug fixes with a clear spec,
    changes consistent with the current rules) or **needs-test**
    (behavioural changes to snippets, procedures or activation, and
-   anything that changes what an agent does at session start). That
+   anything that changes what an agent does at session start). **Each
+   item carries its own class and a one-clause reason naming the class
+   rule it meets** ("a doc paragraph, consistent with the current rules";
+   "changes what the scan writes"); a batch whose items all share one
+   class with no per-item reason is a default, not a classification —
+   it hides the safe items that could ship now — so classify again, item
+   by item, before staging. A parent relaying a delegate's classification
+   checks each verdict against the class rule before reporting it. That
    produces two artefacts: the **main staging** (safe changes only) and
    the **release-branch staging** (safe plus needs-test, named
    `release/vX.Y.Z` for the version the branch will become), the one
