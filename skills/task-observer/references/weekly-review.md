@@ -2496,7 +2496,11 @@ verticals.
 asserts all seven and packs a well-formed bundle — run it where Python is
 available, with `--live "[skill directory]"` naming the installed copy:
 every live file must then be in the staged set, so a copy staged as
-SKILL.md alone fails. It also enforces each skill's own declared core ceiling
+SKILL.md alone fails. A reference file renamed on purpose is declared
+with `--renamed <old>=<new>` (old in live, new staged, old gone), and the
+manifest entry records the rename so the install removes the old file:
+without the declaration a delegate cannot stage a rename at all, and the
+rename carries over review after review. It also enforces each skill's own declared core ceiling
 (`references/skill-authoring.md`, Lean Content); a ceiling failure is
 fixed by trimming or lowering, never by hand-packing a bundle to skirt
 the validator. Where the bundle ships a public extract of a private file

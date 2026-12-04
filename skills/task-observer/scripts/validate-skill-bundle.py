@@ -34,9 +34,17 @@ Usage
                 metadata, build artefacts and a checkout's .claude-plugin/
                 excepted at any depth), so a copy staged as SKILL.md alone
                 fails. Not a directory = skipped, one note.
+  --renamed <old>=<new>
+                a reference file renamed in this staging, relative to the
+                skill directory (repeat the option for each rename): the
+                live-set check accepts <old> missing from the staged set
+                only when <old> is in live, <new> is staged and <old> is
+                not; the run prints whether the content moved unchanged
+                or how many lines differ. The manifest entry records the
+                rename, so the install removes <old>.
 
   Options and the one skill directory may come in any order; each of
-  --live, --bundle, --pack and --repo takes the next argument. An option
+  --live, --bundle, --pack, --repo and --renamed takes the next argument. An option
   without its value, an unknown option or a second directory is a usage
   error (exit 2), never a skipped check.
   --repo        additionally check the repo's manifests against the skill.
@@ -1386,22 +1394,45 @@ def check_orphans(skill_dir):
     return orphans
 
 
-def check_live_set(skill_dir, live_dir, fails):
+def check_live_set(skill_dir, live_dir, fails, renames=None):
     """--live: every regular file of the live skill is in the staged set. A
     staged copy is the FULL directory, so a file live has and staging lacks
-    is a truncation unless the manifest names the removal."""
+    is a truncation unless a --renamed declaration names it (old=new: old in
+    live, new staged, old not staged)."""
     live = pathlib.Path(live_dir)
     if not live.is_dir():
         print(f"note: --live {live_dir} is not a directory — the live-set check is skipped")
         return
     staged = pathlib.Path(skill_dir).resolve()
+    declared = set()
+    for old, new in (renames or {}).items():
+        why = []
+        if not (live / old).is_file():
+            why.append(f"{old} is not a file in live")
+        if (staged / old).exists():
+            why.append(f"{old} is still in the staged set")
+        if not (staged / new).is_file():
+            why.append(f"{new} is not in the staged set")
+        if why:
+            fails.append(f"--renamed {old}={new}: " + "; ".join(why))
+            continue
+        declared.add(pathlib.PurePosixPath(old).as_posix())
+        a = (live / old).read_text(encoding="utf-8", errors="replace").splitlines()
+        b = (staged / new).read_text(encoding="utf-8", errors="replace").splitlines()
+        if a == b:
+            print(f"note: renamed {old} -> {new}: content unchanged")
+        else:
+            import difflib
+            n = sum(1 for l in difflib.unified_diff(a, b, lineterm="", n=0)
+                    if l[:1] in "+-" and not l.startswith(("+++", "---")))
+            print(f"note: renamed {old} -> {new}: {n} line(s) differ — read the diff beside the rename")
     for q in sorted(live.rglob("*")):
         rel = q.relative_to(live)
         if not q.is_file() or q.is_symlink() or q.suffix == ".pyc" or \
                 any(part in VCS_DIRS or part in BUILD_JUNK or part in CHECKOUT_ONLY
                     for part in rel.parts):
             continue
-        if not (staged / rel).is_file():
+        if not (staged / rel).is_file() and rel.as_posix() not in declared:
             fails.append(f"live file absent from staged set: {rel.as_posix()} — a staged copy "
                          f"is the full directory (skill-authoring.md, rule 5); name the "
                          f"removal in the manifest or restore it")
@@ -1799,6 +1830,19 @@ LIVE_SET_FIXTURES = [
      [_LS_CORE, _LS_B, _LS_A], [_LS_CORE, _LS_B, _LS_A, ("plugins/x/.git/HEAD", "x\n")], None, []),
     ("--live: a live path that is not a directory is skipped, no failure",
      [_LS_CORE, _LS_B, _LS_A], None, None, []),
+    ("--live --renamed: a declared rename passes, the old name absent from staging",
+     [_LS_CORE, ("references/b.md", "# B\n\nThen c.md.\n"), ("references/c.md", "# A\n")], [_LS_CORE, _LS_B, _LS_A],
+     None, [], {"references/a.md": "references/c.md"}),
+    ("--live --renamed: the old name still staged fails, naming it",
+     [_LS_CORE, _LS_B, _LS_A, ("references/c.md", "# A\n")], [_LS_CORE, _LS_B, _LS_A],
+     "--renamed references/a.md=references/c.md: references/a.md is still in the staged set", ["references/c.md"],
+     {"references/a.md": "references/c.md"}),
+    ("--live --renamed: a rename of a file live does not have fails",
+     [_LS_CORE, _LS_B, _LS_A], [_LS_CORE, _LS_B, _LS_A], "references/x.md is not a file in live", [],
+     {"references/x.md": "references/a.md"}),
+    ("--live: an undeclared rename still fails on the old name",
+     [_LS_CORE, ("references/b.md", "# B\n\nThen c.md.\n"), ("references/c.md", "# A\n")], [_LS_CORE, _LS_B, _LS_A],
+     "live file absent from staged set: references/a.md", []),
     ("orphan: a reference cited only from another reference is not warned",
      [_LS_CORE, _LS_B, _LS_A], [_LS_CORE, _LS_B, _LS_A], None, []),
     ("orphan: a staged file named nowhere is warned, never failed",
@@ -1807,7 +1851,7 @@ LIVE_SET_FIXTURES = [
 ]
 
 
-def live_set_case(staged_files, live_files):
+def live_set_case(staged_files, live_files, renames=None):
     import contextlib
     import io
     with tempfile.TemporaryDirectory() as tmp:
@@ -1821,7 +1865,7 @@ def live_set_case(staged_files, live_files):
         fails = []
         with contextlib.redirect_stdout(io.StringIO()):
             orphans = check_orphans(roots["staged"])
-            check_live_set(roots["staged"], roots["live"] if live_files else pathlib.Path(tmp) / "none", fails)
+            check_live_set(roots["staged"], roots["live"] if live_files else pathlib.Path(tmp) / "none", fails, renames)
         return fails, orphans
 
 
@@ -3813,8 +3857,8 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} reference ceiling: {name}"
               + ("" if ok else f" (failures {fails})"))
-    for name, staged, live, want, want_orphans in LIVE_SET_FIXTURES:
-        fails, orphans = live_set_case(staged, live)
+    for name, staged, live, want, want_orphans, *ren in LIVE_SET_FIXTURES:
+        fails, orphans = live_set_case(staged, live, ren[0] if ren else None)
         ok = (not fails if want is None else any(want in f for f in fails)) and orphans == want_orphans
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" (failures {fails}, orphans {orphans})"))
@@ -4535,7 +4579,7 @@ def check_bundle(path, fails):
         fails.append("bundle: no members found")
 
 
-GATE_VALUE_OPTS = ("--live", "--bundle", "--pack", "--repo")
+GATE_VALUE_OPTS = ("--live", "--bundle", "--pack", "--repo", "--renamed")
 
 
 def parse_gate_args(args):
@@ -4549,7 +4593,14 @@ def parse_gate_args(args):
         if a in GATE_VALUE_OPTS:
             if i + 1 >= len(args) or args[i + 1].startswith("--"):
                 return f"{a} needs a value"
-            opts[a] = args[i + 1]; i += 2
+            if a == "--renamed":
+                old, eq, new = args[i + 1].partition("=")
+                if not (eq and old and new):
+                    return f"--renamed takes <old>=<new>, got {args[i + 1]!r}"
+                opts.setdefault(a, {})[old] = new
+            else:
+                opts[a] = args[i + 1]
+            i += 2
             continue
         if a.startswith("--"):
             return f"unknown option {a}"
@@ -4569,6 +4620,10 @@ GATE_ARGS_FIXTURES = [
     ("--live without its value is a usage error", ["sk", "--live"], None, None),
     ("an unknown option is a usage error", ["sk", "--lvie", "lv"], None, None),
     ("two directories are a usage error", ["sk", "lv"], None, None),
+    ("--renamed repeated: every rename kept", ["sk", "--live", "lv", "--renamed", "references/a.md=references/c.md",
+     "--renamed", "references/b.md=references/d.md"], "sk",
+     {"--live": "lv", "--renamed": {"references/a.md": "references/c.md", "references/b.md": "references/d.md"}}),
+    ("--renamed without an = is a usage error", ["sk", "--renamed", "references/a.md"], None, None),
 ]
 
 
@@ -4613,7 +4668,7 @@ def main(argv):
     fails = []
     check_dir(skill_dir, fails)
     if live:
-        check_live_set(skill_dir, live, fails)
+        check_live_set(skill_dir, live, fails, opts.get("--renamed"))
     if repo:
         check_repo_versions(repo, fails)
     if pack_to and not fails:
