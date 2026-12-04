@@ -139,9 +139,14 @@ The runner calls `claude -p` with `--output-format stream-json --verbose`,
 so the transcript records every tool call, writes each run to
 `<out>/<case>/run-<n>/` (`case.yaml`, `meta.json`, `transcript.jsonl`,
 `stderr.txt`, and the `workspace/` as the run left it), and grades the
-directory at the end. By default it runs in an isolated config directory
-(`CLAUDE_CONFIG_DIR` under `--out`), so neither your own instruction file
-nor your installed skills load and no run can write to your real workspace.
+directory at the end. By default it runs isolated: an isolated config
+directory (`CLAUDE_CONFIG_DIR` under `--out`), its own `HOME` and `TMPDIR`
+under `--out`, an environment built from a short allowlist (credentials,
+proxy and locale variables) and `--strict-mcp-config`, so neither your own
+instruction file nor your installed or host-synced skills and MCP servers
+load, no run can write to your real workspace, and the CLI's scratch files
+stay under `--out`. The config directory alone does not isolate a run on a
+host that injects skills or servers through its environment.
 That directory needs credentials: set `ANTHROPIC_API_KEY`, or log in once
 with `CLAUDE_CONFIG_DIR` pointing at a directory you then pass with
 `--config-dir`. Check the flags against `claude --help` of your version

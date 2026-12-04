@@ -80,7 +80,8 @@ skill_dir=$(cd "$skill_dir" && pwd -P)
 mkdir -p "$out" || die "cannot create $out"
 out=$(cd "$out" && pwd -P)
 case "$out/" in "$repo"/*) die "--out lies inside this repository ($repo): results never ship" ;; esac
-field() { awk -v k="$1" 'NR > 1 && /^---$/ { exit } index($0, k ":") == 1 { v = substr($0, length(k) + 2); gsub(/^[ \t]+|[ \t]+$/, "", v); gsub(/^["\047]|["\047]$/, "", v); print v; exit }' "$skill_dir/SKILL.md"; }
+# a frontmatter key, top-level or indented (metadata.version), first match
+field() { awk -v k="$1" 'NR > 1 && /^---$/ { exit } { s = $0; sub(/^[ \t]+/, "", s) } index(s, k ":") == 1 { v = substr(s, length(k) + 2); gsub(/^[ \t]+|[ \t]+$/, "", v); gsub(/^["\047]|["\047]$/, "", v); print v; exit }' "$skill_dir/SKILL.md"; }
 name=$(field name); version=$(field version)
 [ -n "$name" ] || die "no name: in the frontmatter of $skill_dir/SKILL.md"
 
@@ -89,11 +90,23 @@ if [ "$isolate" = 1 ]; then
   mkdir -p "$cfg"
   [ ! -e "$cfg/CLAUDE.md" ] && [ ! -e "$cfg/skills" ] || die "config dir $cfg holds CLAUDE.md or skills/: not isolated"
   export CLAUDE_CONFIG_DIR="$cfg"
+  # CLAUDE_CONFIG_DIR alone does not isolate a run on a host that syncs
+  # skills or injects MCP servers through its environment: each run gets an
+  # environment built from a short allowlist (auth, proxy and locale kept),
+  # its own HOME and TMPDIR under --out, and no MCP servers.
+  mkdir -p "$out/.home" "$out/.tmp"
+  keep=(PATH LANG TERM ANTHROPIC_API_KEY ANTHROPIC_BASE_URL CLAUDE_CODE_OAUTH_TOKEN
+        HTTPS_PROXY HTTP_PROXY NO_PROXY https_proxy http_proxy no_proxy SSL_CERT_FILE NODE_EXTRA_CA_CERTS)
+  envv=(env -i HOME="$out/.home" TMPDIR="$out/.tmp" CLAUDE_CONFIG_DIR="$cfg")
+  for k in "${keep[@]}"; do [ -n "${!k:-}" ] && envv+=("$k=${!k}"); done
+  for k in $(env | sed -n 's/^\(LC_[A-Z_]*\)=.*/\1/p'); do envv+=("$k=${!k}"); done
+  mcp=(--strict-mcp-config)
 else
   [ -d "$HOME/.claude/skills/$name" ] && echo "WARNING: $HOME/.claude/skills/$name is installed and will load beside the copy under test" >&2
   echo "WARNING: --no-isolate: your own instruction file and skills load in every run" >&2
 fi
 
+[ "$isolate" = 1 ] || { envv=(); mcp=(); }
 grade=(python3 -B "$here/grade.py")
 n_cases=0 n_runs=0
 for cd_ in "${cases_dirs[@]}"; do
@@ -149,10 +162,10 @@ PY
         [ "$t" = "$from" ] && [ "$from" -gt 1 ] && install_skill
         prompt=$(printf '%s' "$spec" | python3 -c "import json,sys; print(json.load(sys.stdin)['prompts'][int(sys.argv[1]) - 1])" "$t")
         printf '{"type": "eval_turn", "turn": %s}\n' "$t" >> "$rd/transcript.jsonl"
-        args=(-p "$prompt" --output-format stream-json --verbose --max-turns "$max_turns" --allowedTools "$tools")
+        args=(-p "$prompt" --output-format stream-json --verbose --max-turns "$max_turns" --allowedTools "$tools" ${mcp[@]+"${mcp[@]}"})
         [ -n "$model" ] && args+=(--model "$model")
         [ -n "$sid" ] && args+=(--resume "$sid")
-        ( cd "$ws" && claude "${args[@]}" ) >> "$rd/transcript.jsonl" 2>> "$rd/stderr.txt"
+        ( cd "$ws" && ${envv[@]+"${envv[@]}"} claude "${args[@]}" ) >> "$rd/transcript.jsonl" 2>> "$rd/stderr.txt"
         echo "  $id run $r turn $t: claude exited $?"
         sid=$(python3 -c "
 import json, sys
