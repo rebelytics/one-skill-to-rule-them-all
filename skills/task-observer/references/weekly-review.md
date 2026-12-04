@@ -763,7 +763,13 @@ instructions: SKILL.md); one closed as moved or duplicated
 names its successor in a comment or link: follow it and record the new
 one in `resolution:`; (b) list every still-parked entry in the
 Step 7 summary in ONE LINE each — id, title, unpark condition — so a parked
-backlog stays visible without re-entering the work queue. A condition
+backlog stays visible without re-entering the work queue. **Any disposition
+offered for a parked entry — decline, unpark, merge, supersede — is a
+resolve step, and its body is read first**, exactly as for an open entry
+(`observation-log.md`, "Read the full body before resolving, dismissing, fixing or citing"):
+the queue triggers the body read, a parked entry is outside the queue,
+and a one-line listing built from its frontmatter is not a reading. A
+carrier's body holds the points nothing else covers. A condition
 phrased on the state of a vehicle — a PR merged or closed, a ticket
 resolved — is re-checked on the result it was meant to deliver, the text
 of the target artefact, because the result routinely arrives by another
