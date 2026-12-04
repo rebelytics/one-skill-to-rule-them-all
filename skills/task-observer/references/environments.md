@@ -1628,50 +1628,16 @@ computer, a cloud container), and confirms it through a route that does
 not pass through the sandbox that made it: a device tool, or a listing the
 user runs.
 
-**Resolving from the far side on a packaged Windows host — only with the
-user's explicit go-ahead.** `explorer.exe` starts what it opens outside the
-package, so a script started through it runs on the user's side of the
-sandbox. That is a deliberate step outside the agent's own execution
-context: tell the user what the script does and that it runs outside the
-app, and run it only once they have said yes in that session — never as a
-silent fallback. The recipe: write a pure-ASCII `.cmd` under
-`%USERPROFILE%` (not under `AppData` or `%TEMP%`), start it through
-Explorer, wait for a completion file, and read the output. A **vantage
-marker** written under `%APPDATA%` from inside exists only inside the
-package, so the result counts only if its first line is exactly
-`vantage-marker-visible: False`; `True` means the vantage is unproven,
-never a pass. The **completion file** keeps the read from racing the
-script. The script travels as `-EncodedCommand`, which the execution
-policy does not govern (it governs script files) — say so when asking,
-since the user may have set that policy on purpose; the `.cmd` expands
-`%USERPROFILE%` at run time, so it stays ASCII on a non-ASCII profile
-path; `$ProgressPreference = 'SilentlyContinue'` keeps a CLIXML progress
-block out of the output. Replace the last two probe lines with whatever
-the hand-off needs resolved.
-
-```powershell
-$id = [guid]::NewGuid().ToString('N').Substring(0,8)
-$dir = Join-Path $env:USERPROFILE 'farside'
-New-Item -ItemType Directory -Force $dir | Out-Null
-$marker = Join-Path $env:APPDATA "farside-marker-$id"
-Set-Content -LiteralPath $marker -Value x
-$markerLit = $marker -replace "'", "''"   # a profile path may hold an apostrophe
-$out = Join-Path $dir "out-$id.txt"
-$script = @"
-`$ProgressPreference = 'SilentlyContinue'
-"vantage-marker-visible: " + (Test-Path -LiteralPath '$markerLit')
-"policy: " + (Get-ExecutionPolicy)
-"npm: " + ((Get-Command npm.cmd -ErrorAction SilentlyContinue).Source)
-"@
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-$cmd = Join-Path $dir "run-$id.cmd"
-Set-Content -Path $cmd -Encoding Ascii -Value "@echo off`r`npowershell.exe -NoProfile -NonInteractive -EncodedCommand $enc > `"%USERPROFILE%\farside\out-$id.txt`" 2>&1`r`necho done> `"%USERPROFILE%\farside\out-$id.txt.done`""
-Start-Process explorer.exe $cmd
-$deadline = (Get-Date).AddSeconds(60)
-while (-not (Test-Path "$out.done") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-if (Test-Path "$out.done") { Get-Content $out; Remove-Item $cmd, $out, "$out.done" } else { 'UNVERIFIED: far-side run did not finish in 60 s (files left in %USERPROFILE%\farside)' }
-Remove-Item -LiteralPath $marker
-```
+**Resolving from the far side on a packaged Windows host — the user runs
+the check.** A check that has to run on the user's side of the package
+boundary is a command the user runs in their own terminal — not the app's
+terminal panel, which inherits the package — with the output pasted back:
+hand over the one-liners the hand-off needs resolved (`Get-ExecutionPolicy`,
+`(Get-Command npm.cmd).Source`, `Test-Path <path>`) and read the answer.
+The agent does not start a process outside the app's sandbox to read the
+result from there: a route around a protection the user set — the package
+boundary, the execution policy — weakens it beyond what the check needs,
+and the user's own terminal answers the same question.
 
 ### Windows hosts: what reaches the shell and the file
 
