@@ -2278,6 +2278,17 @@ for the full accounting. Distinguish proposed, staged and installed changes;
 an observation count alone is not an outcome. Records are kept: no step
 prunes `reviews/`, and old ones are the user's to delete.
 
+**A skipped step is reported where the user reads, and never skipped a
+third time without a decision.** The chat summary and any completion
+notification carry one line, `skipped this run: <step>, <step> …`, naming
+every procedure step this run departed from (the validator sweep, the
+drift audit, keep-two, the inbox and run-output reads, the parked
+re-check — whatever applies), or `skipped this run: none`; a departure
+recorded only in the record is learned of only by asking. A step skipped
+in two consecutive runs is run first in the next one, before the apply
+phase, or escalated as its own question ("drop <step> from the scheduled
+run?") — never skipped a third time silently.
+
 **Removal is an outcome with its own line.** A review that can only add
 lets every skill grow. So the record names each rule removed or proposed
 for removal, or says why none was; a removal the agent proposes stays
