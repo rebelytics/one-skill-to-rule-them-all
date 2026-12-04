@@ -1794,6 +1794,22 @@ Batch corrections behind the review, never in front of it: work done
 while someone is reviewing is contention for the same object, and every
 revision spends the reviewer's attention again from the beginning.
 
+**Before any delete, move or rename of a skill directory, find who cites
+it, and put the hits inside the approval question.** A skill that is
+deleted or moved changes the contract of every skill, hook and
+instruction file that names it, and after the change only the damage
+can be reported. So search the directory name and the frontmatter
+`name:` across the other skills, the hooks, the harness settings and
+the instruction files — before the act, never after — and list each hit
+in the same approval question with the edit it needs; a copy that is a
+link or that an account sync restores is named as such, because removing
+it locally does not retire it:
+
+```bash
+n="<folder>"; m=$(sed -n 's/^name:[[:space:]]*//p' "<skills root>/$n/SKILL.md" | head -n 1 | tr -d '"')
+grep -rnF -e "$n" -e "$m" "<skills root>" "<hooks dir>" "<settings file>" "<instruction files>" --exclude-dir="$n"
+```
+
 **Enumerate every staged copy of the skill before seeding, whether or
 not it exists live.** `find "[workspace folder]/skill-updates" -name
 "[skill-name]" -type d -prune` (`find`, never a bare glob, and at any depth:
