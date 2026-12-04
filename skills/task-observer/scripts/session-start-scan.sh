@@ -3,7 +3,7 @@
 # log, as one command.
 #
 # Usage:
-#   bash scripts/session-start-scan.sh [--brief] [--entries-to <file>] [workspace-root]
+#   bash scripts/session-start-scan.sh [--brief] [--check] [--entries-to <file>] [workspace-root]
 #   (options first: an argument after the root is refused, exit 2)
 #
 #   [workspace-root]  the pinned absolute workspace path — the directory that
@@ -22,6 +22,14 @@
 #                     the finding lines, the counts line, one line per entry
 #                     and the end line, nothing else; every file the full
 #                     scan writes is still written.
+#   --check           the read-only form, for a check in the middle of a
+#                     session (did a hand edit still parse?): the same parse,
+#                     findings, counts and entries, and NOTHING written — no
+#                     line appended to checkpoints.log or session-starts.log,
+#                     last-scan-headers.txt and last-scan-findings.txt left
+#                     as the session's start scan wrote them. A run that is
+#                     not a session start records nothing that says it is
+#                     one. Combines with --brief.
 #   --entries-to <file>
 #                     write the per-entry listing to <file>
 #                     instead of stdout, for a channel that caps the output
@@ -121,7 +129,7 @@
 # not to cut the output was broken while it was in context: the barrier is
 # the output's shape, not the reader. None of it replaces reading the output
 # whole, which the end line says.
-# Appends one line to skill-observations/checkpoints.log:
+# Except with --check, appends one line to skill-observations/checkpoints.log:
 #   YYYY-MM-DD HH:MM [<cwd's last segment>] session-start scan: files=N parsed=N principles=N
 # and one to skill-observations/session-starts.log (also printed), the
 # checklist items it can measure:
@@ -167,6 +175,7 @@ entries=   # --entries-to target; empty = the entries print to stdout
 skill_dir= # --skill-dir: the installed skill directory; empty = the one this script sits in
 pairing=   # --pairing: the first day of the 4-5 pairing report; empty = run the scan
 brief=     # --brief: print only the findings, the counts, the entries and the end line
+check=     # --check: read-only, no file written (a re-run inside a running session)
 while [ $# -gt 0 ]; do
   case $1 in
     (--entries-to) [ $# -ge 2 ] || { echo "--entries-to needs a file path" >&2; exit 2; }; entries="$2"; shift 2 ;;
@@ -176,8 +185,9 @@ while [ $# -gt 0 ]; do
     (--pairing) [ $# -ge 2 ] || { echo "--pairing needs a date (YYYY-MM-DD) or all" >&2; exit 2; }; pairing="$2"; shift 2 ;;
     (--pairing=*) pairing="${1#--pairing=}"; shift ;;
     (--brief) brief=1; shift ;;
+    (--check) check=1; shift ;;
     (--) shift; break ;;
-    (-*) echo "unknown option '$1' (the options are --brief, --entries-to <file>, --skill-dir <dir> and --pairing <date|all>)" >&2; exit 2 ;;
+    (-*) echo "unknown option '$1' (the options are --brief, --check, --entries-to <file>, --skill-dir <dir> and --pairing <date|all>)" >&2; exit 2 ;;
     (*) break ;;
   esac
 done
@@ -278,13 +288,17 @@ fi
 # --- the tools: a missing command is a broken scan, never an empty log -------
 # On a runner without the usual commands every count came back empty and the
 # trace line was appended anyway. The halt line goes to the sidecar too.
+# Every file this run writes is named once here: --check points the
+# sidecar and the headers file at /dev/null and skips both appends below.
+sidecar="$root/skill-observations/last-scan-findings.txt"
+[ -n "$check" ] && sidecar=/dev/null
 miss=
 for t in find awk sed wc tr date sort grep head tail cut dirname tee; do
   command -v "$t" >/dev/null 2>&1 || miss="$miss $t"
 done
 if [ -n "$miss" ]; then
   printf 'SCAN TOOLS MISSING —%s not on PATH; nothing scanned, no checkpoint line written\n' "$miss"
-  printf 'SCAN TOOLS MISSING —%s not on PATH\n' "$miss" > "$root/skill-observations/last-scan-findings.txt" 2>/dev/null
+  printf 'SCAN TOOLS MISSING —%s not on PATH\n' "$miss" > "$sidecar" 2>/dev/null
   exit 1
 fi
 
@@ -320,7 +334,7 @@ n=$(find "$root/skill-observations/observation-log" -maxdepth 1 -name '[0-9]*.md
 # printing loop.
 parsed=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR==1 {sub(/^\357\273\277/, ""); fm=/^---[[:space:]]*$/; if (!fm) nextfile; next} fm && /^---[[:space:]]*$/ {print FILENAME; nextfile}' {} + | wc -l | tr -d ' ')
 bad=; case $n in (""|*[!0-9]*) bad=1 ;; esac; case $parsed in (""|*[!0-9]*) bad=1 ;; esac
-if [ -n "$bad" ]; then echo "SCAN COMMAND BROKEN — the counts did not read as numbers (files='$n' parsed='$parsed')" | tee "$root/skill-observations/last-scan-findings.txt"; exit 1; fi
+if [ -n "$bad" ]; then echo "SCAN COMMAND BROKEN — the counts did not read as numbers (files='$n' parsed='$parsed')" | tee "$sidecar"; exit 1; fi
 
 # --- suspect: headers that look like invalid YAML by shape (a floor) ----------
 # The awk program `sus` is assembled from the named parts below, then run
@@ -415,7 +429,6 @@ pr=absent; [ -f "$p" ] && pr=$(awk "$pa"' a && /^### / {n++} END {print (h ? n+0
 # sidecar file, and counts it (fx) for the end-of-scan line. Every finding
 # goes through it, so the three copies cannot differ.
 fx=0; findings=
-sidecar="$root/skill-observations/last-scan-findings.txt"
 finding() { printf '%s\n' "$1"; findings="$findings$1"$'\n'; fx=$((fx + 1)); }
 [ -n "$resolved" ] && finding "$resolved"
 [ "$pr" = unparsed ] && finding "NOTE: the principles file has no '## Active Principles' heading — 'could not parse', not 'no principles'; read it directly"
@@ -709,7 +722,7 @@ gap=$( [ -f "$ck" ] && LC_ALL=C awk -v today="$(date +%F)" '
 [ -n "$gap" ] && finding "GAP: the previous session-start scan ran ${gap% *}, ${gap#* } days ago. If work happened in between, the skill was not activated in those sessions: check the activation instruction (references/environments.md, \"Verify activation in a NEW session\")"
 
 # --- the trace: one line per session, with date, time and source -------------
-printf '%s [%s] session-start scan: files=%s parsed=%s principles=%s\n' "$(date '+%F %H:%M')" "${PWD##*/}" "$n" "$parsed" "$pr" \
+[ -n "$check" ] || printf '%s [%s] session-start scan: files=%s parsed=%s principles=%s\n' "$(date '+%F %H:%M')" "${PWD##*/}" "$n" "$parsed" "$pr" \
   >> "$root/skill-observations/checkpoints.log"
 
 # --- the session-start record: the checklist items this scan can measure ----
@@ -727,7 +740,11 @@ elif [ -d "$su" ]; then sg="no manifest, $su_n dirs"; else sg="none"; fi
 rec=$(printf '%s [%s] session start: 1 storage=%s 2 scan=files %s parsed %s 3 review=last %s, marker %s 6 staged=%s 7 log=%s entries; 4-5 appended by the session' \
   "$(date '+%F %H:%M')" "${PWD##*/}" "${miss:+missing: $miss}" "$n" "$parsed" "$rv" "$rs" "$sg" "$n")
 rec=${rec/1 storage= /1 storage=ok }
-printf '%s\n' "$rec" >> "$root/skill-observations/session-starts.log"
+if [ -n "$check" ]; then
+  rec="session start: not recorded (--check: a re-run inside a running session writes nothing)"
+else
+  printf '%s\n' "$rec" >> "$root/skill-observations/session-starts.log"
+fi
 [ -n "$brief" ] || printf '%s\n' "$rec"
 
 # --- content: printed with the headers below ---------------------------------
@@ -742,6 +759,7 @@ printf '%s\n' "$rec" >> "$root/skill-observations/session-starts.log"
 # headers file. With --entries-to, the listing goes to that file: a failed
 # redirect skips the print and surfaces as the content print's exit status.
 headers="$root/skill-observations/last-scan-headers.txt"
+[ -n "$check" ] && headers=/dev/null
 print_headers() {
   ( export LC_ALL=C; [ "$n" -eq 0 ] || { cd "$d" && awk 'FNR==1 && NR>1 && fm {print "---"}
     FNR==1 && FILENAME ~ /\.sync-conflict-|conflicted copy/ {fm=0; nextfile}
@@ -768,6 +786,7 @@ print_entries() {
     END {if (fm) print "--- " prev " (header not closed)"; printf "%s", pk}' [0-9]*.md; } )
 }
 hd_note="$headers"
+[ -n "$check" ] && hd_note="the session's last-scan-headers.txt (not rewritten: --check)"
 print_headers > "$headers" 2>/dev/null || hd_note="$headers (write failed)"
 if [ -n "$entries" ]; then
   print_entries > "$entries"; rc=$?
@@ -908,6 +927,7 @@ done <<< "$found"
 # and 6 read them, and a view cut by `tail` would otherwise lose both.
 sc="$sidecar"
 printf '%s' "$findings" > "$sidecar" 2>/dev/null || sc="$sidecar (write failed)"
+[ -n "$check" ] && { sc="no file (--check)"; ent="$ent; --check: nothing written — no checkpoint or session-start line, headers and sidecar left as the start scan wrote them"; }
 # --brief prints each finding once, above the entries: the repeat is left out
 # with the other lines a re-run does not need, and the end line says so.
 rep="repeated just above this line and written to"

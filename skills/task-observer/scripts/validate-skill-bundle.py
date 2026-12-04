@@ -2200,6 +2200,33 @@ def scan_compact_ok():
     return ok, f"exit {rc}, lines {lines!r}, headers {hd!r}"
 
 
+def scan_check_ok():
+    """--check is read-only: the same findings and entries, no checkpoint or
+    session-start line, and the start scan's headers and sidecar files left
+    byte-identical."""
+    import subprocess
+    import shutil
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        so = root / "skill-observations"
+        log = so / "observation-log"
+        log.mkdir(parents=True)
+        (log / "0001-a.md").write_text('---\nid: 1\ntitle: "ok"\n---\n', encoding="utf-8")
+        (log / "0002-b.md").write_text('---\nid: 1\ntitle: "retyped"\n---\n', encoding="utf-8")
+        before = {"checkpoints.log": "2026-01-01 09:00 [w] session-start scan: files=2 parsed=2 principles=absent\n",
+                  "session-starts.log": "2026-01-01 09:00 [w] session start: 1 storage=ok\n",
+                  "last-scan-headers.txt": "# start scan headers\n", "last-scan-findings.txt": "start findings\n"}
+        for f, t in before.items():
+            (so / f).write_text(t, encoding="utf-8")
+        r = subprocess.run([shutil.which("bash") or "bash", str(SCAN_SCRIPT), "--check", str(root)], cwd=tmp,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        after = {f: (so / f).read_text(encoding="utf-8") for f in before}
+        ok = (r.returncode == 0 and after == before and "NOTE: id: does not read as the filename prefix" in r.stdout
+              and "session start: not recorded (--check" in r.stdout and "--check: nothing written" in r.stdout
+              and "files: 2  parsed: 2" in r.stdout)
+        return ok, f"exit {r.returncode}, files changed {[f for f in before if after[f] != before[f]]}"
+
+
 def scan_wrong_root_ok():
     """A root with no observation-log/ under it is refused by name before any
     command runs: the log's own directory, skill-observations/, a directory
@@ -3846,6 +3873,8 @@ def selftest():
                          ("an argument after the root is refused by name, nothing written", scan_trailing_ok),
                          ("--entries-to leaving its file empty beside files: N > 0 is a broken run, exit 3", scan_entries_empty_ok),
                          ("the end line names VERSION, equal to the skill's metadata.version", scan_version_ok),
+                         ("--check: the same findings and entries, nothing written, the start scan's files untouched",
+                          scan_check_ok),
                          ("a root with no observation log under it is refused by name, nothing written", scan_wrong_root_ok),
                          ("a root named skill-observations/ holding the log scans its parent, with a NOTE", scan_child_root_ok),
                          ("the scan's commands off PATH: SCAN TOOLS MISSING, no checkpoint line", scan_tools_missing_ok),

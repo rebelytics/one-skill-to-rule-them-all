@@ -183,8 +183,8 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    ```
 
    `scripts/session-start-scan.sh` is the scan (in `<skill directory>`); review
-   it there. Never cut its output with `tail`, `head` or `grep`: read it whole; a re-run
-   needing only findings, counts and entries uses `--brief` (`references/observation-scan.md`, "Scanning cheaply").
+   it there. Never cut its output with `tail`, `head` or `grep`: read it whole; a re-run inside a session
+   adds `--check` (writes nothing) and `--brief` (findings, counts, entries) (`references/observation-scan.md`, "Scanning cheaply").
    In a bridged session, through a device shell, or wherever a channel caps the
    output, load `references/observation-scan.md` ("The scan in a bridged session or
    a capped channel") first: never a per-skill grep instead, `.bin/` checked against the
@@ -418,7 +418,7 @@ time** — an observation without a `status` field is treated as OPEN by
 reviews, never as nonexistent, and one without `siblings_checked:` counts
 as logged without a sibling check. A header the helper refuses creates no file
 (`references/observation-log.md`, "Frontmatter fields"); a body written by hand
-into the skeleton is checked by re-running the scan before the write is reported done.
+into the skeleton is checked by re-running the scan with `--check` before the write is reported done.
 
 ```markdown
 ---

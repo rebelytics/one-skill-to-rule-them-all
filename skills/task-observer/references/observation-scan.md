@@ -38,10 +38,14 @@ cut view still shows them, and the file holds them when it did not.
 
 **The short form is a flag, never a filter.** A re-run that needs one
 answer — did an edited header still parse, did the status edits land —
-takes `--brief` (before the root): stdout carries only the finding lines,
-the counts line with its per-status tally (`open=N actioned=N declined=N
-superseded=N parked=N statusless=N`) and one line per entry, and the end
-line; every file the full scan writes is still written. A review's re-scan
+takes `--check --brief` (before the root). `--check` is the read-only
+form: the same parse and findings, no line appended to `checkpoints.log`
+or `session-starts.log`, and the headers and findings files left as the
+start scan wrote them, so a check inside a running session is never
+recorded as a second session start. `--brief` trims stdout to the finding
+lines, the counts line with its per-status tally (`open=N actioned=N
+declined=N superseded=N parked=N statusless=N`), one line per entry and
+the end line. A review's re-scan
 reads the tally for "did the edits land", never a `grep | uniq -c` over the
 entries. The session-start run itself stays the full scan: steps 3 and 6
 read its `review:` and `staged:` lines, which `--brief` leaves out.
