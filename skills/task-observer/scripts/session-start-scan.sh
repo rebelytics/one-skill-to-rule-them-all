@@ -558,12 +558,14 @@ cf=$( { find "$d" -maxdepth 1 -name '*.md' \( -name '*.sync-conflict-*' -o -name
 # with no date: reading YYYY-MM-DD (missing, empty, or a damaged line):
 # every count and the review trigger read it, and a missing one parses.
 hd=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR==1 {sub(/^\357\273\277/, ""); fm=/^---[[:space:]]*$/; ti=0; idv="none"; f=FILENAME; sub(/.*\//, "", f); pre=substr(f, 1, match(f, /[^0-9]/) - 1); if (!fm) nextfile; next}
-  fm && /^---[[:space:]]*$/ {if (ti) print "U " f; if (idv !~ /^0*[1-9][0-9]*$/ || idv + 0 != pre + 0) print "I " f " " idv; if (df != FILENAME) print "D " f "\tnone"; else if (dv !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) print "D " f "\t" (dv == "" ? "empty" : substr(dv, 1, 40)); nextfile}
+  fm && /^---[[:space:]]*$/ {if (ti) print "U " f; if (f ~ /^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-/) print "T " f; else if (idv !~ /^0*[1-9][0-9]*$/ || idv + 0 != pre + 0) print "I " f " " idv; if (df != FILENAME) print "D " f "\tnone"; else if (dv !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) print "D " f "\t" (dv == "" ? "empty" : substr(dv, 1, 40)); nextfile}
   fm && /^date:/ {df=FILENAME; dv=$0; sub(/^date:[[:space:]]*/, "", dv); sub(/[[:space:]]+#.*$/, "", dv); gsub(/["\047\r]/, "", dv); sub(/[[:space:]]+$/, "", dv)}
   fm && /^title:/ {v=$0; sub(/^title:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v); ti=(v == "" || v == "\"\"" || v == "\047\047")}
   fm && /^id:/ {idv=$2; gsub(/["\047\r]/, "", idv)}' {} +)
 unfilled=$(printf '%s\n' "$hd" | sed -n 's/^U //p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$unfilled" ] && finding "UNFILLED — a header with an empty title: the helper's skeleton, a write in progress or abandoned; it holds its id, so fill it or decline it, never reuse or delete: $unfilled"
+dated=$(printf '%s\n' "$hd" | sed -n 's/^T //p' | LC_ALL=C sort | tr '\n' ' ')
+[ -n "$dated" ] && finding "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id: the helpers leave it out of the id derivation and the duplicate check; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with new-observation.sh --body <the moved file>, then delete the moved copy: $dated"
 idmis=$(printf '%s\n' "$hd" | sed -n 's/^I \(.*\) \(.*\)$/\1 (id: \2)/p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$idmis" ] && finding "NOTE: id: does not read as the filename prefix — another entry's id retyped, or a body written into the wrong file; fix the field, never the filename, after reading the body: $idmis"
 datemis=$(printf '%s\n' "$hd" | sed -n 's/^D //p' | LC_ALL=C sort | awk -F '\t' '{s = s (NR > 1 ? " " : "") $1 " (date: " $2 ")"} END {print s}')
@@ -592,7 +594,7 @@ if [ -d "$d/archive" ] && command -v cmp >/dev/null 2>&1; then
 fi
 [ "$nres" -gt 0 ] && finding "RESURRECTED — $nres active file(s) byte-identical to their archive/ copy, a sync or mirror restoring archived entries: $(printf '%s' "$res" | sed 's|^/||; s|/$||; s|/|, |g'); remove the active copy, never renumber, and record the sync client (references/environments.md, \"Stable is not the same as always available\")"
 dups=$( { find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/||' | LC_ALL=C awk -v skip="$res" 'index(skip, "/" $0 "/") == 0'; [ -d "$d/archive" ] && find "$d/archive" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/\([^/]*\)$|archive/\1|'; } \
-  | LC_ALL=C sort | LC_ALL=C awk '{f=$0; sub(/^archive\//, "", f); n=substr(f, 1, match(f, /[^0-9]/) - 1) + 0; c[n]++; if (n in l) l[n]=l[n] ", " $0; else l[n]=$0} END {for (n in c) if (c[n] > 1) printf "%04d: %s\n", n, l[n]}' | LC_ALL=C sort)
+  | LC_ALL=C sort | LC_ALL=C awk '{f=$0; sub(/^archive\//, "", f); if (f ~ /^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-/) next; n=substr(f, 1, match(f, /[^0-9]/) - 1) + 0; c[n]++; if (n in l) l[n]=l[n] ", " $0; else l[n]=$0} END {for (n in c) if (c[n] > 1) printf "%04d: %s\n", n, l[n]}' | LC_ALL=C sort)
 if [ -n "$dups" ]; then
   # a here-string, not a pipe: `finding` must update fx and findings in THIS shell
   while IFS= read -r line; do [ -n "$line" ] && finding "DUPLICATE ID — $line — two writes share one id; re-id the uncited file (else the later one) in the next review and never cite the number bare"; done <<< "$dups"

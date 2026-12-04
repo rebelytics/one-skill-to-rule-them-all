@@ -96,7 +96,9 @@ fi
 hits=
 for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do
   [ -f "$p" ] || continue
-  b=${p##*/}; pre=${b%%[!0-9]*}
+  b=${p##*/}
+  case $b in ([12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*) continue ;; esac   # a date-prefixed name is not an id
+  pre=${b%%[!0-9]*}
   [ "$((10#$pre))" -eq "$n" ] && hits="$hits${hits:+|}${p#"$d"/}"
 done
 case $hits in

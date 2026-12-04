@@ -621,8 +621,8 @@ from the review it was waiting for, with no error.
 ```bash
 d="[ABSOLUTE PATH]/skill-observations/observation-log"
 find "$d" "$d/archive" -maxdepth 1 -name '*.md' | sed 's|.*/||' \
-  | grep -oE '^[0-9]+' | sed 's/^0*\([0-9]\)/\1/' | sort -n | uniq -d
-top=$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' | sed 's|.*/||' | grep -oE '^[0-9]+' | sort -n | tail -1); floor=$(sed '1!d; s/[^0-9]//g' "$d/archive/.id-floor" 2>/dev/null); [ "$((10#${floor:-0}))" -ge "$((10#${top:-0}))" ] || echo "FLOOR LAGS — .id-floor ${floor:-absent} < highest prefix $top: a writer bypassed the snippet"
+  | grep -vE '^[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' | grep -oE '^[0-9]+' | sed 's/^0*\([0-9]\)/\1/' | sort -n | uniq -d
+top=$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' | sed 's|.*/||' | grep -vE '^[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' | grep -oE '^[0-9]+' | sort -n | tail -1); floor=$(sed '1!d; s/[^0-9]//g' "$d/archive/.id-floor" 2>/dev/null); [ "$((10#${floor:-0}))" -ge "$((10#${top:-0}))" ] || echo "FLOOR LAGS — .id-floor ${floor:-absent} < highest prefix $top: a writer bypassed the snippet"
 ```
 
 The last line asserts `.id-floor >= highest prefix` across active and
@@ -674,7 +674,7 @@ by zero (`observation-log.md`, Archival).
 
 ```bash
 d="[ABSOLUTE PATH]/skill-observations/observation-log"
-find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' | sed 's|.*/||' | grep -oE '^[0-9]+' | sed 's/^0*//' | sort -n | uniq | awk 'BEGIN {p=0} $1 > p+1 {printf "ids missing: %d–%d\n", p+1, $1-1} {p=$1}'
+find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' | sed 's|.*/||' | grep -vE '^[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' | grep -oE '^[0-9]+' | sed 's/^0*//' | sort -n | uniq | awk 'BEGIN {p=0} $1 > p+1 {printf "ids missing: %d–%d\n", p+1, $1-1} {p=$1}'
 ```
 
 **Per-entry header conformance — a count, not a gate.** The scan's

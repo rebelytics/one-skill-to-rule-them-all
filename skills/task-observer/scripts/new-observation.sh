@@ -255,9 +255,14 @@ floor=$(sed '1!d; s/[^0-9]//g' "$d/archive/.id-floor" 2>/dev/null); floor=$((10#
 # Up to three attempts, a second apart: a writer running at the same moment
 # can create a file between the listing and find's count; a broken listing
 # disagrees every time.
+# A name starting with a calendar date (YYYY-MM-DD-…, written by hand) is
+# not an id: its year would become the highest prefix and the next id. It is
+# left out of the listing, the count and the duplicate check, and named.
+dated=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p#"$d"/}"; done | grep -E '(^|/)[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' || true)
+[ -z "$dated" ] || printf 'NOTE: DATE-PREFIXED NAME — not an observation id, left out of the id derivation: %s; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with --body <the moved file>, then delete the moved copy\n' "$(printf '%s' "$dated" | tr '\n' ' ')" >&2
 for attempt in 1 2 3; do
-  ids=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p##*/}"; done | grep -oE '^[0-9]+')
-  [ "$(printf '%s' "$ids" | grep -c .)" -eq "$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' | wc -l)" ] && break
+  ids=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p##*/}"; done | grep -vE '^[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' | grep -oE '^[0-9]+')
+  [ "$(printf '%s' "$ids" | grep -c .)" -eq "$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' ! -name '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*' | wc -l)" ] && break
   if [ "$attempt" -eq 3 ]; then
     echo "ID COMMAND BROKEN — the listing and find disagree on the prefixed files" >&2; exit 1
   fi
@@ -273,6 +278,7 @@ done
 # moved out of the listing first (a leading dot, which no `[0-9]*.md` glob
 # sees), re-created from it with --body, and the moved copy deleted.
 dup=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p#"$d"/}"; done \
+  | grep -vE '(^|/)[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' \
   | LC_ALL=C awk '{b=$0; sub(/^archive\//, "", b); n=substr(b, 1, match(b, /[^0-9]/) - 1) + 0; if (n in s) {print n "|" s[n] "|" $0; exit}; s[n]=$0}')
 if [ -n "$dup" ]; then
   dn=${dup%%|*}; rest=${dup#*|}

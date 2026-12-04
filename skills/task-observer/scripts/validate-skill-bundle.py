@@ -1862,6 +1862,8 @@ SCAN_FIXTURES = [
      "NOTE: id: does not read as the filename prefix", 1, ""),
     ("a zero-padded id reads as its prefix; only the wrong number is named", "padded", True, 0,
      "after reading the body: 0004-d.md (id: 5)", 1, "0002-b.md (id"),
+    ("a date-prefixed file: a DATE-PREFIXED NAME NOTE, no id NOTE, no DUPLICATE ID with id 2026 in archive/",
+     "dated", True, 0, "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id", 1, "DUPLICATE ID —"),
     ("a pre-3.0 log.md beside the directory: SPLIT STORE with its count", "split", True, 0,
      "SPLIT STORE — log.md holds 2 observations not in observation-log/", 1, ""),
     ("use_evidence and next_actor in a header: parsed, not suspect", "fields", True, 0,
@@ -2062,6 +2064,8 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
                                ("0003-c.md", '---\nid: 3\ntitle: "plain"\n---\n'),
                                ("0004-d.md", '---\nid: 5\ntitle: "wrong"\n---\n')],
                     "dupid": [("0002-b.md", '---\nid: 2\ntitle: "new"\n---\n')],
+                    "dated": [("2026-01-01-hand-note.md", '---\ntitle: "hand"\n---\n'),
+                              ("archive/2026-z.md", '---\nid: 2026\ntitle: "old"\nstatus: actioned\n---\n')],
                     # a date: line replaced by a stray line that holds a control character
                     "nodate": [("0002-b.md", '---\nid: 2\ntitle: "damaged"\nstatus: open\n\x01 2026-01-01\n---\n')],
                     "conflict": [("0002-b.md", '---\nid: 2\ntitle: "b"\ndate: 2026-01-01\n---\n'),
@@ -3095,7 +3099,8 @@ def migrate_floor_ok():
     legacy log contributes its headings. 0007-x.md, 0012-y.md (whose body
     quotes a "### Observation 99:" heading) and legacy.md ("### Observation
     15:") give a floor of 15: 12 without the legacy log, 99 if the numbered
-    file's body were read."""
+    file's body were read; 2026-01-01-note.md, named for a date, adds nothing
+    (2026 if its year were read as an id)."""
     import subprocess
     with tempfile.TemporaryDirectory() as tmp:
         t = pathlib.Path(tmp)
@@ -3106,6 +3111,7 @@ def migrate_floor_ok():
         (src / "0012-y.md").write_text("---\nid: 12\n---\nquoted from the old log:\n### Observation 99: T\n",
                                        encoding="utf-8")
         (src / "legacy.md").write_text("### Observation 15: T\n**Status:** OPEN\n", encoding="utf-8")
+        (src / "2026-01-01-note.md").write_text("a note named for a date\n", encoding="utf-8")   # not an id
         (t / "log.md").write_text("### Observation 3: T\n**Date:** 2026-01-01\n**Status:** OPEN\n"
                                   "**Skill:** companion-a\n\n**Issue:** x\n", encoding="utf-8")
         r = subprocess.run([sys.executable, str(MIGRATE_SCRIPT), "--convert", str(t / "log.md"), "--out", str(t / "out"),
@@ -3184,6 +3190,9 @@ GOOD_BODY = ('---\nid: __ID__\ntitle: "t"\nstatus: open            # open | acti
              'siblings_checked: "none — no family"\ndate: __DATE__\n---\n\n'
              '**Issue:** `$(date)` on __DATE__ as #__ID__\n')
 NEWOBS_FIXTURES = [
+    ("a date-prefixed file in the log: its year is not an id — 0002 issued, the file named on stderr",
+     "dated", "probe", None, 0, "/0002-probe.md", "NOTE: DATE-PREFIXED NAME — not an observation id",
+     ["0001-a.md", "0002-probe.md", "2026-01-01-hand-note.md"], "2"),
     ("empty log: the path is printed, the skeleton holds the id, the floor moves",
      "empty", "first-slug", None, 0, "/0001-first-slug.md", "", ["0001-first-slug.md"], "1"),
     ("a claimed number is skipped: 0002 issued over a claim on 0001",
@@ -3560,6 +3569,9 @@ def newobs_case(scenario, slug, body):
         if scenario == "resurrect7":
             for f in (log / "0007-a.md", log / "archive" / "0007-a.md"):
                 f.write_text('---\nid: 7\ntitle: "restored"\nstatus: open\n---\n', encoding="utf-8")
+        if scenario == "dated":   # a hand-written file named for a date, with no id: field
+            (log / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\n---\n', encoding="utf-8")
+            (log / "2026-01-01-hand-note.md").write_text('---\ntitle: "hand"\n---\n', encoding="utf-8")
         if scenario == "hidden":
             (log / "other").mkdir()
             (log / "other" / "0001-x.md").write_text("---\nid: 1\n---\n", encoding="utf-8")
