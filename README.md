@@ -4,7 +4,7 @@
 
 **Why "One Skill to Rule Them All"?** The slogan doesn't claim this is the best skill. It couldn't be: a meta-skill is useless without the skills it watches over. It describes what Task Observer does: keep an eye on how all your other skills are working and suggest improvements. You decide which changes are installed.
 
-This meta-skill has **logged over 2,600 observations across my 88 skills**, most of which were turned into skill improvements. The majority of my 88 skills were themselves created based on observations by the meta-skill.
+This meta-skill has **logged over 2,600 observations across my 90 skills**, most of which were turned into skill improvements. The majority of my 90 skills were themselves created based on observations by the meta-skill.
 
 The current version of task-observer also includes improvements from over 100 contributors, each credited as an author or co-author in the commit history, and over 410 issues and pull requests have been closed. Without these contributions, the project wouldn't be half as good as it is today.
 
