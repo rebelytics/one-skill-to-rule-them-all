@@ -76,7 +76,7 @@ One honest boundary: the formal observation log and review cycle pay off most as
 
 ## Installation
 
-The skill is a small bundle: `SKILL.md`, the files in `references/` that are loaded on demand (this keeps the always-loaded part lean), and ten helper scripts in `scripts/`. Installing only SKILL.md works, but runs degraded and isn't recommended — the skill will tell you which files are missing.
+The skill is a small bundle: `SKILL.md`, the files in `references/` that are loaded on demand (this keeps the always-loaded part lean), and eleven helper scripts in `scripts/`. Installing only SKILL.md works, but runs degraded and isn't recommended — the skill will tell you which files are missing.
 
 **Get the files:** download the `.skill` bundle attached to the latest release, or download the repo as a ZIP (Code → Download ZIP) / clone it and copy the `skills/task-observer/` folder, which holds `SKILL.md`, `references/` and `scripts/`. In this repository the skill lives in `skills/task-observer/`, and paths such as `references/environments.md` are relative to that folder.
 
@@ -134,6 +134,7 @@ If the per-session cost matters for your plan, keep the open backlog small by ru
 **Versions for other environments created by users:**
 - Codex version by AllstarGER: [https://github.com/AllstarGER/one-skill-to-rule-them-all](https://github.com/AllstarGER/one-skill-to-rule-them-all) (based on an older version of task-observer)
 - OpenCode version by tmogeid: [https://github.com/tmogeid/skill-prompt-evolution](https://github.com/tmogeid/skill-prompt-evolution) (based on an older version of task-observer, combined with [hqhq1025's Skill Optimizer](https://github.com/hqhq1025/skill-optimizer), with Spanish-first pattern detection)
+- Team and plugin version by sideshowroberto: [https://github.com/sideshowroberto/vfx-agent-toolkit](https://github.com/sideshowroberto/vfx-agent-toolkit) (a plugin for VFX pipelines: contributors log observations, an owner runs the review and approves the staged edits)
 - Please get in touch if you've open-sourced an adaptation of the meta-skill for another system or environment. I'm happy to include it here.
 
 **Potentially compatible with caveats:**
@@ -268,6 +269,7 @@ I would like to thank the following creators, platforms, publications, companies
 - AI Parabellum: [https://aiparabellum.com/tools-that-write-claude-code-skills-compared/](https://aiparabellum.com/tools-that-write-claude-code-skills-compared/)
 - Philo (AI Post Hub): [https://aiposthub.com/claude-skills-five-check-before-install-claude-mem-skills-sh-audit/](https://aiposthub.com/claude-skills-five-check-before-install-claude-mem-skills-sh-audit/)
 - João Guirunas: [https://joaoguirunas.com/open-source/skills/5-plugins-claude-code-tokens](https://joaoguirunas.com/open-source/skills/5-plugins-claude-code-tokens)
+- Digital Zoom Studio: [https://digitalzoomstudio.net/2026/11/5-upgrades-for-claude-what-each-one-does-what-it-costs-and-the-one-to-use-with-care/](https://digitalzoomstudio.net/2026/11/5-upgrades-for-claude-what-each-one-does-what-it-costs-and-the-one-to-use-with-care/)
 
 If I forgot to list your recommendation here, please let me know or submit it via a PR in the same format as the others.
 
