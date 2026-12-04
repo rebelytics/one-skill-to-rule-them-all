@@ -1890,6 +1890,17 @@ SCAN_FIXTURES = [
     ("a marker below the shipped set: DUE names both versions", "oldmarker", True, 0,
      "DUE: starter-set reconciliation — marker v1 < shipped set v", 1, "DUE: workspace creation"),
     ("the artefacts and a current marker: no DUE line", "healthy", True, 0, "files: 2", 1, "DUE: "),
+    ("no starter marker: the DUE line names the offered: line a session without an answer writes", "fresh", True, 0,
+     "a session that gets no answer writes the marker as 'offered: v5 1'", 1, ""),
+    ("an offered: marker below the bound: DUE names the wait and the next line, never a malformed NOTE", "offered1",
+     True, 0, "offer unanswered in 1 session(s) (marker offered: v5 1); offer once, in a review or a session opened "
+     "for skill work, never in another task's reply; a session that gets no answer rewrites the marker as 'offered: v5 2'",
+     1, "NOTE: starter-set marker"),
+    ("an offered: marker at the bound: DUE routes the offer to the next review", "offered3", True, 0,
+     "offer unanswered in 3 sessions (marker offered: v5 3), the re-offer bound: the next review asks it as its own question",
+     1, "NOTE: starter-set marker"),
+    ("--brief: the finding, counts and entry lines and the end line, no staged: or review: line", "healthy", True, 0,
+     "--brief: the staged:, review:, session-start record", 1, "staged: no skill-updates/ at ", ["--brief"]),
     ("a marker with text beside the version: a NOTE quoting it, never parsed as other digits", "textmarker", True, 0,
      "NOTE: starter-set marker skill-observations/starter-principles-reviewed.txt is not one line holding only a version number (line 1: 'v2 (13 imported)')",
      1, "v213"),
@@ -1972,7 +1983,8 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
             (so / "last-review-date.txt").write_text("never\n", encoding="utf-8")
             (so / "cross-cutting-principles.md").write_text("# P\n\n## Active Principles\n", encoding="utf-8")
             (so / "starter-principles-reviewed.txt").write_text(
-                {"oldmarker": "1\n", "textmarker": "v2 (13 imported)\n", "crlfmarker": "\ufeff5\r\n"}.get(scenario, "5\n"),
+                {"oldmarker": "1\n", "textmarker": "v2 (13 imported)\n", "crlfmarker": "\ufeff5\r\n",
+                 "offered1": "offered: v5 1\n", "offered3": "offered: v5 3\r\n"}.get(scenario, "5\n"),
                 encoding="utf-8")
         if scenario == "reviewed":   # a review 10 days ago; entries before, after and undated
             import datetime
@@ -2665,6 +2677,40 @@ def load_loop_ok():
         return ok, f"chained: {r.stdout.strip()!r} {r.stderr.strip()[:80]!r}, lines {n1} then {n2}"
 
 
+def load_conflict_ok():
+    """A sync tool's conflict copies of an entry are left out of the count
+    and the listing, as the scan leaves them out."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        log = root / "skill-observations" / "observation-log"
+        log.mkdir(parents=True)
+        head = "---\nid: 1\nskill: [x]\nstatus: open\n---\n"
+        for f in ("0001-a.md", "0001-a.sync-conflict-20260101-120000-ABC.md", "0001-a (host's conflicted copy).md"):
+            (log / f).write_text(head, encoding="utf-8")
+        r = subprocess.run(["bash", str(LOAD_SCRIPT), str(root), "x", "--query-only"], cwd=tmp, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace")
+        ok = r.returncode == 0 and r.stdout == "x: 1 open observations\n0001-a.md\n"
+        return ok, f"exit {r.returncode}, out {r.stdout!r}"
+
+
+def load_refusal_text_ok():
+    """The chained second load's refusal says what the script saw and how to
+    re-run, never that no Skill call was made: it cannot see Skill calls."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        log = root / "skill-observations" / "observation-log"
+        log.mkdir(parents=True)
+        (log / "0001-a.md").write_text("---\nid: 1\nskill: [x]\nstatus: open\n---\n", encoding="utf-8")
+        (root / "skill-observations" / "checkpoints.log").write_text("", encoding="utf-8")
+        r = subprocess.run(["bash", "-c", 'bash "$0" "$1" x; bash "$0" "$1" y; true', str(LOAD_SCRIPT), str(root)],
+                           cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        ok = ("BATCH REFUSED" in r.stderr and "cannot see Skill calls" in r.stderr
+              and "re-run this lookup alone in its own call" in r.stderr and "no Skill call made" not in r.stderr)
+        return ok, f"err {r.stderr.strip()!r}"
+
+
 # skill-load.sh --correct, the line that follows a refused Skill call:
 # (name, run the lookup first?, reason, exit status, checkpoint lines in order).
 LOAD_CORRECT_FIXTURES = [
@@ -2707,6 +2753,13 @@ DIFFSTAGED_FIXTURES = [
     ("a file where a directory belongs is ERROR", "file", 2, "ERROR not a directory: "),
     ("one argument is ERROR", "onearg", 2, "ERROR usage: "),
     ("a joined string of two paths is ERROR naming the joined string", "joined", 2, "ERROR missing: "),
+    ("a staged file of NUL bytes as long as live's is ERROR, never DIFFERS", "nulstaged", 2,
+     "ERROR file content not materialised: 1 file(s): staged: references/a.md (NUL-filled)"),
+    ("NUL bytes on both sides are ERROR, never IDENTICAL", "nulboth", 2,
+     "ERROR file content not materialised: 2 file(s): live: references/a.md (NUL-filled); staged: references/a.md"),
+    ("a zero-length staged file beside a non-empty live one is ERROR", "zerolen", 2,
+     "ERROR file content not materialised: 1 file(s): staged: references/a.md (zero-length, the other side is not)"),
+    ("an empty file on both sides is IDENTICAL, not ERROR", "bothempty", 0, "IDENTICAL"),
 ]
 
 
@@ -2722,6 +2775,11 @@ def diffstaged_case(scenario):
             (staged / "references" / "a.md").write_text("b\n", encoding="utf-8")
             (staged / "references" / "new.md").write_text("n\n", encoding="utf-8")
             (live / "references" / "old.md").write_text("o\n", encoding="utf-8")
+        for d in {"nulstaged": (staged,), "nulboth": (live, staged), "zerolen": (staged,)}.get(scenario, ()):
+            (d / "references" / "a.md").write_bytes(b"" if scenario == "zerolen" else b"\0" * len(b"a\n"))
+        if scenario == "bothempty":
+            for d in (live, staged):
+                (d / "references" / "empty.md").write_bytes(b"")
         if scenario == "checkout":
             (live / ".claude-plugin").mkdir()
             (live / ".claude-plugin" / "plugin.json").write_text("{}\n", encoding="utf-8")
@@ -2755,6 +2813,13 @@ BINCHECK_FIXTURES = [
      "BIN REFUSED — '../outside.sh' is not a plain script name"),
     ("an absolute script path is refused, nothing runs", "abspath", 3, "", "is not a plain script name"),
     ("a name outside the .sh/.py set the digests cover is refused", "noext", 3, "", "is not a .sh or .py file"),
+    ("a differing copy: the refusal names both stale sides and the re-hash that tells them apart", "differs", 3, "",
+     "a stale .bin/ (refresh it from the installed scripts: weekly-review.md, Step 1 gate, then re-run), or an installed "
+     "copy older than .bin/ — re-hash the installed scripts into a new digests file and retry once"),
+    ("a file with no installed digest: the refusal names an installed copy older than .bin/ too", "extra", 3, "",
+     "or an installed copy older than .bin/ — re-hash"),
+    ("equal versions, differing digests: the refusal says an equal version does not mean equal files", "samediff", 3, "",
+     "(an equal version, 3.9.0, does not mean equal files)"),
 ]
 
 
@@ -2769,7 +2834,7 @@ def bincheck_case(scenario):
         installed.mkdir()
         (installed / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
         (bin_dir / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
-        if scenario == "differs":
+        if scenario in ("differs", "samediff"):
             (bin_dir / "hello.sh").write_text('echo hello "$@" # older\n', encoding="utf-8")
         if scenario == "extra":
             (bin_dir / "extra.py").write_text("print(1)\n", encoding="utf-8")
@@ -2778,12 +2843,13 @@ def bincheck_case(scenario):
         dig = pathlib.Path(tmp) / "installed.sha256"
         sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p}\n"
                        for p in sorted(installed.iterdir()))
-        head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig") else ""
+        head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig", "samediff") else ""
         if scenario == "metaolder":
             head = '  version: "3.9.0"\n'
         dig.write_text(head + sums, encoding="utf-8")
         manifest = bin_dir / "MANIFEST"
-        va = {"older": "3.8.0", "metaolder": "3.8.0", "same": "3.9.0", "flag": "3.9.0", "selfdig": "3.9.0"}.get(scenario)
+        va = {"older": "3.8.0", "metaolder": "3.8.0", "same": "3.9.0", "flag": "3.9.0", "selfdig": "3.9.0",
+              "samediff": "3.9.0"}.get(scenario)
         manifest.write_text((f"verified_against: {va}\n" if va else "") + sums, encoding="utf-8")
         if scenario == "selfdig":
             dig = manifest
@@ -2937,6 +3003,82 @@ def migrate_count_ok():
         want = {f: (sum(f"\n{f}:" in h for h in heads), len(heads)) for f in got}
         ok = r.returncode == 0 and len(heads) == 2 and got == want and want["siblings_checked"] == (1, 2)
         return ok, f"exit {r.returncode}, counted {got}, files {want}"
+
+
+def migrate_floor_ok():
+    """id_floor_from() over a directory: a numbered file contributes its
+    filename prefix only, never a legacy heading in its body; a non-numbered
+    legacy log contributes its headings. 0007-x.md, 0012-y.md (whose body
+    quotes a "### Observation 99:" heading) and legacy.md ("### Observation
+    15:") give a floor of 15: 12 without the legacy log, 99 if the numbered
+    file's body were read."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        t = pathlib.Path(tmp)
+        (t / "skills" / "companion-a").mkdir(parents=True)
+        src = t / "floor src"
+        src.mkdir()
+        (src / "0007-x.md").write_text("---\nid: 7\n---\nbody\n", encoding="utf-8")
+        (src / "0012-y.md").write_text("---\nid: 12\n---\nquoted from the old log:\n### Observation 99: T\n",
+                                       encoding="utf-8")
+        (src / "legacy.md").write_text("### Observation 15: T\n**Status:** OPEN\n", encoding="utf-8")
+        (t / "log.md").write_text("### Observation 3: T\n**Date:** 2026-01-01\n**Status:** OPEN\n"
+                                  "**Skill:** companion-a\n\n**Issue:** x\n", encoding="utf-8")
+        r = subprocess.run([sys.executable, str(MIGRATE_SCRIPT), "--convert", str(t / "log.md"), "--out", str(t / "out"),
+                            "--known-skills", str(t / "skills"), "--id-floor-from", str(src)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        fl = t / "out" / "archive" / ".id-floor"
+        floor = fl.read_text(encoding="utf-8").strip() if fl.is_file() else None
+        return r.returncode == 0 and floor == "15", f"exit {r.returncode}, floor {floor!r}"
+
+
+# scripts/add-evidence.sh, the use_evidence: insert: (name, header variant,
+# root relative?, file argument, line, exit status, stderr substring, the
+# header block expected afterwards or None for byte-identical).
+ADDEV_SCRIPT = pathlib.Path(__file__).resolve().parent / "add-evidence.sh"
+ADDEV_HEADS = {
+    "one": "use_evidence:\n  - 2026-01-01 used — first\nescalated:\n",
+    "empty": "use_evidence:\nescalated:\n",
+    "inline": "use_evidence: []\nescalated:\n",
+    "nokey": "escalated:\n",
+}
+ADDEV_FIXTURES = [
+    ("a line goes in after the existing item, before the next key", "one", False, "0001-a.md",
+     "2026-01-02 accepted — second", 0, "",
+     "use_evidence:\n  - 2026-01-01 used — first\n  - 2026-01-02 accepted — second\nescalated:\n"),
+    ("an empty block takes the first item at two spaces; a leading '- ' is accepted", "empty", False, "0001-a.md",
+     "- 2026-01-02 used — first use", 0, "", "use_evidence:\n  - 2026-01-02 used — first use\nescalated:\n"),
+    ("a key line carrying an inline list: refused, nothing written", "inline", False, "0001-a.md",
+     "2026-01-02 used — x", 1, "carries a value on its own line", None),
+    ("a line holding ': ': refused, nothing written", "one", False, "0001-a.md",
+     "2026-01-02 used — a: b", 1, "holds ': ' or ' #'", None),
+    ("a verdict outside accepted, declined, used: refused, nothing written", "one", False, "0001-a.md",
+     "2026-01-02 liked — x", 1, "must read 'YYYY-MM-DD accepted|declined|used", None),
+    ("a header with no use_evidence: key: NO use_evidence: KEY, nothing written", "nokey", False, "0001-a.md",
+     "2026-01-02 used — x", 1, "NO use_evidence: KEY", None),
+    ("an entry that does not exist: NO SUCH ENTRY, no file created", "one", False, "0009-z.md",
+     "2026-01-02 used — x", 1, "NO SUCH ENTRY", None),
+    ("a relative root: refused, exit 2, nothing written", "one", True, "0001-a.md",
+     "2026-01-02 used — x", 2, "must be an ABSOLUTE path", None),
+]
+
+
+def addev_case(variant, relative, arg, line):
+    """Run add-evidence.sh on a one-entry log; return (status, stderr, text
+    before, text after, the log's file names afterwards)."""
+    import os
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        log = root / "skill-observations" / "observation-log"
+        (log / "archive").mkdir(parents=True)
+        f = log / "0001-a.md"
+        f.write_text('---\nid: 1\ntitle: "a"\nstatus: open\n' + ADDEV_HEADS[variant] + "---\nbody\n", encoding="utf-8")
+        before = f.read_text(encoding="utf-8")
+        r = subprocess.run(["bash", str(ADDEV_SCRIPT), os.path.relpath(root, tmp) if relative else str(root), arg, line],
+                           cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        names = sorted(p.name for p in log.rglob("*") if p.is_file())
+        return r.returncode, r.stderr, before, f.read_text(encoding="utf-8"), names
 
 
 # scripts/new-observation.sh, the only write path where a script can run.
@@ -3752,6 +3894,14 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} skill-load script: a second load chained in one shell is BATCH REFUSED; separate shells both write"
               + ("" if ok else f" ({detail})"))
+        ok, detail = load_conflict_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} skill-load script: a sync tool's conflict copies are left out of the count and the listing"
+              + ("" if ok else f" ({detail})"))
+        ok, detail = load_refusal_text_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} skill-load script: the BATCH REFUSED text names the re-run, never a load no Skill call made"
+              + ("" if ok else f" ({detail})"))
         ok, detail = tools_missing_ok(LOAD_SCRIPT, False)
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} skill-load script: commands off PATH, LOOKUP TOOLS MISSING, nothing written"
@@ -3895,9 +4045,30 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} migrate-log: the conformance count equals the written files (one siblings_checked empty)"
               + ("" if ok else f" ({detail})"))
+        ok, detail = migrate_floor_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} migrate-log: --id-floor-from takes a numbered file's prefix only and a legacy log's headings (floor 15)"
+              + ("" if ok else f" ({detail})"))
     else:
         bad += 1; total += 1
         print(f"FAIL migrate-log: {MIGRATE_SCRIPT.name} missing beside this file")
+    if shutil.which("bash") and ADDEV_SCRIPT.is_file():
+        ok = subprocess.run(["bash", "-n", str(ADDEV_SCRIPT)]).returncode == 0
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} add-evidence script: bash -n passes")
+        for name, variant, relative, arg, line, want_rc, want_err, want_block in ADDEV_FIXTURES:
+            rc, err, before, after, names = addev_case(variant, relative, arg, line)
+            if want_block is None:
+                ok = after == before
+            else:
+                ok = after == before.replace(ADDEV_HEADS[variant], want_block)
+            ok = ok and rc == want_rc and want_err in err and names == ["0001-a.md"]
+            bad += not ok; total += 1
+            print(f"{'ok  ' if ok else 'FAIL'} add-evidence script: {name}"
+                  + ("" if ok else f" (exit {rc}, err {err.strip()!r}, files {names})"))
+    elif shutil.which("bash"):
+        bad += 1; total += 1
+        print(f"FAIL add-evidence script: {ADDEV_SCRIPT.name} missing beside this file")
     print(f"selftest: {total - bad}/{total} passed"
           + (f", {skipped} skipped (no privilege to create symbolic links)" if skipped else ""))
     return 1 if bad else 0

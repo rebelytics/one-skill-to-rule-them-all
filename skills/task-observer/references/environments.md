@@ -328,7 +328,19 @@ location; do not derive one per session, tool or project. Where Claude Code runs
 config home (`CLAUDE_CONFIG_DIR`), the default `~/.claude/…` resolves per
 profile: choose one absolute workspace path at install, pin it in every
 profile's activation text and hook, and install the activation in every
-profile that holds the skill. Where the environment provides a managed persistence directory
+profile that holds the skill.
+
+**The activation instruction lives at the workspace's scope.** A workspace
+at user scope serves every project, so its activation instruction or hook
+sits at user scope too: a user-level instruction file, or a hook in the
+user settings. A block in one project's instruction file activates sessions
+in that project only. Sessions in every other project then reach the skill
+by description match alone, which fires in some sessions and not others. A
+workspace created at, or moved to, user scope moves its activation with it.
+Session Start step 4 and the review's activation check both compare the
+instruction's scope with the workspace's (`weekly-review.md`, Step 1).
+
+Where the environment provides a managed persistence directory
 under the project identity (a memory directory it loads every session),
 that directory and the identity root are both "stable"; anchor inside the
 managed directory when one exists, otherwise on the identity root — never
@@ -856,7 +868,7 @@ try { fs.writeFileSync(state, JSON.stringify(s)); } catch { process.exit(0); }
 if (Math.floor(s.count / 3) === Math.floor(before / 3)) process.exit(0);
 console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext:
   `task-observer checkpoint: ${s.count} plan items completed this session. Before the next item, write ` +
-  'pending observation files or append a "no observations" line to skill-observations/checkpoints.log (How to Log).' } }));
+  'pending observation files or append a "no observations" line to skill-observations/checkpoints.log (SKILL.md, Mandatory checkpoint).' } }));
 ```
 
 The input fields are the host's: `todos` is the full list a todo tool
@@ -1034,7 +1046,12 @@ activation is not running, whatever the log holds. The scan prints a
 `GAP:` line when that date is 7 or more days old, which helps only the
 session that is activated after the gap; the dated line is the check
 anyone can run from outside. The README carries the same diagnostic for
-users who never read this file.
+users who never read this file. The date measures recency, not coverage:
+where activation reaches some projects and not others, the line stays
+recent while most sessions elsewhere never run the protocol. Where the
+harness keeps session records, compare the tool-using sessions with the
+scan lines over the same window, split by project; the scan line names
+the working directory's last segment.
 
 **Another skill's session-start output is a false positive for
 activation.** A harness that injects a different always-on skill's
@@ -1206,6 +1223,18 @@ cloud shell is never a probe — the channel has to be the one that reaches
 that filesystem.** A command addressed at the right path through the wrong
 channel cannot fail informatively, and its failure reads like an unmounted
 folder; name the channel, not the intent.
+
+**No pinned path in context before the skill load moves the probe to batch
+2.** The rule about the first batch's content is written in this skill, and
+the pinned path is carried by the activation instruction or hook. Where no
+activation instruction or hook in context carries the path, the first batch
+is composed before either the rule or the path is known. Batch 1 then holds
+the skill load, plus the host's plan call where the host requires one. The
+probe, the session-start scan and the per-skill lookup ride together in
+batch 2, once the skill text has named the anchors to try. That order is not
+a batch-split finding. Record it in the start-up lines ("probe in batch 2:
+no pinned path in context before the skill load"). The same session's
+Session Start step 4 suggestion is then due: the missing pin is the cause.
 
 **A failed probe has three readings, and the parent tells them apart.**
 The pinned path is absent on the first run of every install, because
@@ -1730,8 +1759,16 @@ is newer than the MANIFEST's `verified_against:`, or the MANIFEST lacks the
 line, so the install that outdates the copy fails closed; a digests file
 without that version line takes `--installed-version <v>` before `"<root>"`,
 and with neither the version gate is skipped with a note. The check runs at session start, before the
-first `.bin/` script — the scan included — never at the next review: on a
-refusal, or where `.bin/` holds no `bin-check.sh` (compare the installed
+first `.bin/` script — the scan included — never at the next review. A
+refusal has two readings: `.bin/` is stale, or the install this session
+sees is. A long-lived or resumed session can hold a snapshot of the install
+taken before `.bin/` was refreshed from a newer build of the same version,
+so the version gate passes and only the digests differ. So on a refusal,
+first re-hash the installed scripts into a new digests file and retry once;
+when it still refuses and the `.bin/` MANIFEST was written after this
+session began, report that the installed copy may be the older side and
+leave `.bin/` alone, since a refresh would copy the older scripts over the
+newer. On any other refusal, or where `.bin/` holds no `bin-check.sh` (compare the installed
 digests with `.bin/MANIFEST` instead), refresh `.bin/` and its MANIFEST from
 the installed scripts in the same batch, with the starter set beside it at
 `skill-observations/references/` (`weekly-review.md`, Step 1 gate, names the
@@ -2139,6 +2176,14 @@ probe, frontmatter scan, review trigger, and the per-skill grep for every
 skill the task in front of you needs. Where the CLAUDE.md structural
 trigger reaches the resumed context it re-invokes the skill; do not rely on
 it having done so.
+
+**The rule that must hold late in a session sits early in SKILL.md.** A
+harness can re-supply the skill after a compaction as a copy cut short
+partway through the file. So the every-3rd-completion checkpoint, with its
+write target and the helper that creates observation files, sits ahead of
+the Session Start Protocol, not under How to Log. Keep it there in any
+restructure. A rule placed past the cut is absent in exactly the turns
+that need it, and nothing reports it missing.
 
 **A harness note against re-running skills does not cover the protocol.**
 A resumed context can carry a harness block that lists the skills invoked

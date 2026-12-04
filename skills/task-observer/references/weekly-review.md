@@ -216,7 +216,8 @@ skill routinely splits across several live ones. Where a bulk question
 genuinely must come first (very large backlog, a session budget that will
 not cover reading everything), say so in the question, mark the proposed
 split as provisional, and re-present it if the contents disagree. The
-order is `read → bucket → present counts → ask`, never `ask → read`.
+order is `read → bucket → reconcile ids → present counts → ask`, never
+`ask → read` (the id reconciliation: Step 3, before the decision list).
 Reading the bodies is necessary but not sufficient: a body can itself
 assert a checkable premise ("the target is foreign-maintained, so an
 upstream contribution is possible"), and an option built on it inherits
@@ -444,6 +445,16 @@ one such file per participating workspace, describing that workspace's
 own config, never a single copy at the anchor workspace. The baseline
 includes any review-source line Step 0 quoted: when it has changed or
 gone, say so, and Step 0's offer is due again at the next review.
+**Check that the tiers cover the workspace's scope.** A user-scope
+workspace serves every project, and a block in one project's instruction
+file activates that project only (`references/environments.md`, "The
+activation instruction lives at the workspace's scope"). Record in the same
+file one line naming the workspace's scope and the tier that covers it, or
+`scope: user; covered by: none (block in <project> only)`. An uncovered
+scope goes in the summary's first line with the instruction to add at that
+scope, and the next review compares the line. In an aggregate run, a
+participating workspace with no `activation-tiers.txt` is a finding on that
+line too: its tiers were never recorded.
 
 Two more reads belong to the same pass. **Does the pre-skill tier's line
 name the batch content, or only the probe?** Where a tier read before any
@@ -483,7 +494,8 @@ transcript with no such line after it is. Without transcripts, compare
 each session's `loaded` lines against the skills that session reports loading, and flag a skill
 with no line. A batch split recorded in the start-up lines as a deferred
 probe tool (`references/environments.md`, "A deferred probe tool moves the
-probe to batch 2") is not a finding. The failure shape: a late lookup
+probe to batch 2"), or as no pinned path in context before the skill load,
+is not a finding. The failure shape: a late lookup
 looks compliant from every later batch, and the record is the one place
 the mismatch shows.
 The same pass reads `session-starts.log`: every session with a `loaded
@@ -497,6 +509,16 @@ scripts/session-start-scan.sh --pairing <last review date> <root>`, which
 pairs the lines per day and session label and folds a quick same-label
 re-run; each `UNPAIRED:` line it prints — items 4 and 5 not recorded — is
 a Log integrity finding too, with both counts.
+
+**List the skills root for directories the loader skips.** A directory in
+a skills root with no `SKILL.md` is never loaded, yet a listing shows it
+beside the skills that are. Run this over each skills root the install
+uses, and list each hit under Log integrity; an observation whose `skill:`
+names one is re-routed in Step 3:
+
+```bash
+for d in "<skills root>"/*/; do [ -f "$d/SKILL.md" ] || echo "no SKILL.md: $d"; done
+```
 
 **Drain the observation inbox before the work queue is built.** Where this
 run can read the user-scoped store that sessions without the log park
@@ -849,6 +871,25 @@ Windows Store alias passes `command -v` and does not run), the script
 compares `SKILL.md` by the text fallback and says so on stderr: that is a
 verdict, not an `ERROR`.
 
+**A compare on content that is not there is an `ERROR`, not a verdict.**
+A cloud resync can leave a staged or live file NUL-filled, or empty
+beside a full counterpart, and a byte compare reads that as DIFFERS or
+IDENTICAL. `diff-staged.sh` checks both sides first and prints
+`ERROR file content not materialised: …`, naming each file. Report it
+"not reconciled: file content not materialised", like any other `ERROR`.
+The check comes before every byte compare in this gate: the seed
+re-hash, the bundle-against-directory compare and the bridged digest
+listing say nothing about a copy that fails it. Bridged, a path whose
+digest differs is first read on its own side, and 0 from
+`head -c 65536 <file> | tr -d '\000' | wc -c` on a non-empty file is the
+same `ERROR`. The repair rebuilds the damaged copy from its `.skill`
+bundle, then gives every file a fresh mtime
+(`find "$s" -type f -exec touch {} +`). An extract keeps the archive's
+older times, and a sync client can keep its damaged copy as the newer
+one. The repair is done only after the sync client reports the upload
+and a read after evicting the local copy returns the bundle's hash.
+Until then the entry stays "not reconciled".
+
 **A claim's liveness is the newest mtime under its anchor, never a
 hand-kept field.** An in-progress claim — a seeded round, a "being applied
 by session Y" note in an observation body — has no expiry of its own, so
@@ -1057,7 +1098,12 @@ Also read all active cross-cutting principles, and
 `skill-observations/starter-principles-deferred.md` where it exists:
 re-check each deferred entry's condition against the work observed since
 and re-offer, one line each, an entry whose condition has fired
-(`starter-principles.md`, "Reconciliation"). If there are no OPEN
+(`starter-principles.md`, "Reconciliation"). A starter marker reading
+`offered: v<N> <K>` with K at the re-offer bound (the scan's `DUE:` line
+says so) puts the reconciliation offer in this review's record as its own
+question, under Waiting for the user, never folded into another item; the
+review rewrites the marker only from the user's answer.
+If there are no OPEN
 observations and no outstanding principles: report "no open observations
 or outstanding principles", update the timestamp, and stop.
 
@@ -1306,6 +1352,14 @@ entries target the same member. Then, before anything is presented:
   part — the scan names the files it suspects — and rewrite it to its
   shape, recording the rewrite in `resolution:`. The log is the artefact most likely to be shared casually, and
   the authoring-time sweeps never see it.
+
+**Reconcile the ids before anything is presented.** The union of the ids
+across every bucket the user will see equals the OPEN queue Step 1 built,
+entry for entry. Compute both lists and print the difference both ways
+before the first decision message. Place each missing id in a bucket, or
+make it its own question; an id in a bucket but not in the queue is
+explained or removed. A read entry that reached no bucket is otherwise
+approved by nobody and stays OPEN with no disposition.
 
 Interactive: save the full decision list — grouped by skill, as the
 Approval policy requires — in the review record (Step 7). In chat, show

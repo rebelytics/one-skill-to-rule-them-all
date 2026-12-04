@@ -5,7 +5,7 @@ license: CC-BY-4.0
 metadata:
   author: Eoghan Henn and contributors
   source: https://github.com/rebelytics/one-skill-to-rule-them-all
-  version: "3.13.1"
+  version: "3.14.0"
   core_max_lines: "600"
 ---
 
@@ -51,6 +51,19 @@ snippet feeds it through word splitting. **Every snippet here is bash, not
 POSIX `sh`**: invoke the snippets with bash explicitly. Why, in both cases:
 `references/observation-log.md` ("Snippets take a spaced path and run
 under bash").
+
+**Mandatory checkpoint after every 3rd completed todo item.** After marking
+the 3rd, 6th, 9th (etc.) item complete you must **write to disk** — not
+merely ask yourself whether anything is pending. Write any pending
+observation files (created only through `scripts/new-observation.sh` where it runs: How to Log), or append a one-line `no observations` acknowledgement
+to `skill-observations/checkpoints.log`: a remembered "ask whether" is not
+enforcement. That line is valid only when, since the last checkpoint, no
+user correction came, no memory or feedback file was written and no
+workaround followed a denial or failure; otherwise it names each and why
+it does not generalise. Roughly every third completion is the rule. A todo item is an item in any plan or task-list tool
+the host provides, and a call that completes several items counts each; where
+hooks exist, a counter does the counting (`references/environments.md`, "A
+plan-tool counter"). (Exception for a priced-write workspace: `references/environments.md`.)
 
 ## Reference files — load on demand, not up front
 
@@ -109,7 +122,7 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    the workspace-mount probe — one `ls` of the pinned path, carried INSIDE
    the session's first batched tool call; session-start skill loads ride in
    that same batch, never in an earlier one (`references/environments.md`,
-   "The probe rides inside the first batched call"). A pin still holding a
+   "The probe rides inside the first batched call"; with no pinned path in context before the load, the probe opens batch 2, recorded). A pin still holding a
    template placeholder, or not absolute, is an unfinished install, never
    probed (same file, "An unfilled pin is an unfinished install"). A failed probe is
    split by one `ls` of the pinned path's parent before any branch is chosen
@@ -200,8 +213,8 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    whose output a caller owns does neither: `references/environments.md`
    ("Sessions whose output channel is owned by a caller").
 - [ ] **4. Activation.** Once per session: if no CLAUDE.md (or equivalent)
-   activation instruction for this skill exists, suggest adding one
-   (`references/environments.md`); after a scan `GAP:` line, open with the
+   activation instruction for this skill exists at the workspace's scope (one project's block does not cover a user-scope workspace), suggest adding one
+   there (`references/environments.md`); after a scan `GAP:` line, open with the
    gap and the missing instruction, plainly. A block whose stamp (its first
    line) is older than the template's (never the `metadata.version`), or absent, is
    reported in one line with how it differs, the current block offered whole — never
@@ -211,7 +224,7 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    own file; re-read one before changing its *status* (How to Log). Parallel
    sessions on one skill log the same findings: a fan-out expects restatements.
 - [ ] **6. Targets and staged work.** Resolve each distinct `skill:` value in
-   the scanned frontmatter against the installed skill set and mention, in
+   the scanned frontmatter against the installed skill set — a target resolves where the loader finds its `SKILL.md`, never where a directory exists — and mention, in
    one line, any that no longer resolve — and any that resolve but cannot
    run, because presence in a listing is not capability
    (`references/skill-authoring.md`, "Runtime prerequisites"). Say what you
@@ -270,8 +283,8 @@ different example — extend the existing entry instead, never a new file
 (`references/observation-log.md`, "Editing an existing observation", holds
 the steps; the `title:` still names the finding in one line).
 
-**Validate the target at write time.** `skill:` names a skill that exists
-now and performs the operation the Issue describes, written as its bare
+**Validate the target at write time.** `skill:` names a skill whose `SKILL.md` the loader finds now (a directory is not a skill:
+`references/skill-authoring.md`, "Runtime prerequisites") and that performs the operation the Issue describes, written as its bare
 name (`plugin:name` only where two skills share it). If the right home is
 not a skill — an instructions file, a memory note, the register a routine
 reads — put that path in `target_file:`; a skill not yet built goes in `proposes_skill:`.
@@ -307,20 +320,6 @@ before proposing either.
 Write the observation file **within the same turn or the next, without
 interrupting the user's task** — never batch mentally for later; the act
 of writing is the enforcement mechanism.
-
-**Mandatory checkpoint after every 3rd completed todo item.** After marking
-the 3rd, 6th, 9th (etc.) item complete you must **write to disk** — not
-merely ask yourself whether anything is pending. Write any pending
-observation files, or append a one-line `no observations` acknowledgement
-to `skill-observations/checkpoints.log`: a remembered "ask whether" is not
-enforcement. That line is valid only when, since the last checkpoint, no
-user correction came, no memory or feedback file was written and no
-workaround followed a denial or failure; otherwise it names each and why
-it does not generalise. Roughly every third completion is the rule. A todo
-item is an item in any plan or task-list tool the host provides, and a call
-that completes several items counts each; where hooks exist, a counter does
-the counting (`references/environments.md`, "A plan-tool counter"). (Exception for a
-priced-write workspace: `references/environments.md`.)
 
 **A denied or failed write is not a read-only log.** A transient failure
 (an I/O error, a timeout, a tool error with no permission decision) gets

@@ -3,7 +3,8 @@
 Load triggers: writing or changing any instrument that reads the log; a skill load where the per-skill lookup's fallback, a refusal or a first run applies; the per-skill check feels redundant after the session-start scan; the scan's guard fires or the scan is being adapted; moving the scan's print; running the scan in a bridged session, through a device shell, or where a channel caps the output; why the checkpoints are writes; adding or changing an enforcement trigger
 
 The core skill carries the scan's invocation (Session Start step 2) and
-the checkpoint rules (How to Log). This file holds the reasoning behind
+the checkpoint rules (the mandatory checkpoint ahead of the Session Start
+Protocol, the flushes under How to Log). This file holds the reasoning behind
 the scan's form, the per-skill lookup run at every skill load, the guard
 every instrument over the log carries, what a refusal means, and why the
 checkpoints are writes. The log's layout, the
@@ -165,7 +166,12 @@ The converse holds too: the lookup, and any checkpoint line recording the
 load, run only in the same batch as the Skill invocation, and take the
 skill name from a load that has actually happened — never from a list of
 skills you built to load, nor from a loop over one (a second `loaded` line
-from the same shell within seconds is BATCH REFUSED). A checkpoint line
+from the same shell within seconds is BATCH REFUSED). A batch that carries
+two Skill invocations carries two lookup calls beside them, never one call
+chaining both: the script cannot see Skill calls, so it refuses the second
+lookup of a chain whether or not its Skill call was made, and its message
+says only that. After such a refusal, re-run that lookup alone in its own
+call. A checkpoint line
 written without the load is a false record. Load a skill before writing a
 file it reads at run time: a state file that describes itself does not
 replace the skill that owns it.
@@ -175,8 +181,7 @@ with its checkpoint line written by hand in the same batch (the inline id
 snippet in SKILL.md is then the write path):
 
 ```bash
-find "[ABSOLUTE PATH]/skill-observations/observation-log" -maxdepth 1 \
-  -name '*.md' -exec grep -l -E "^(skill|target_file):.*<skill-name>" {} +
+find "[ABSOLUTE PATH]/skill-observations/observation-log" -maxdepth 1 -name '*.md' -exec grep -l -E "^(skill|target_file):.*<skill-name>" {} +
 ```
 
 `<skill-name>` is the bare name: drop a plugin: prefix, up to the last
