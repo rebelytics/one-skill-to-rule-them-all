@@ -1267,8 +1267,9 @@ a provenance note; install only the skill asked for. Running an
 "equivalent" command tests your reading of it, not the text the next
 session runs. And before authoring any skill from scratch, look
 for an uninstalled draft under
-`[workspace folder]/skill-updates/*/<skill-name>/` (`find`, as in
-weekly-review.md Step 5): a staged copy that never went live has no live
+`[workspace folder]/skill-updates/` at any depth
+(`find "[workspace folder]/skill-updates" -name "<skill-name>" -type d -prune`,
+as in weekly-review.md Step 5): a staged copy that never went live has no live
 file to diff against, so nothing else in the procedure surfaces it, and a
 from-scratch draft beside it drops whatever it carried. Where the
 skill-creator is used (editing rule 7), pass the observation(s) as its

@@ -71,6 +71,8 @@ import sys
 import tempfile
 import zipfile
 
+sys.dont_write_bytecode = True   # a check run against a staged copy never writes into it
+
 MAX_DESCRIPTION_CHARS = 1024   # installer's documented cap on the folded description
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")   # kebab-case
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -4241,6 +4243,10 @@ def selftest():
             ok = rc == want_rc and want in out
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} readback script: {name}" + ("" if ok else f" (exit {rc}, {out.strip()!r})"))
+        for py in sorted(pathlib.Path(__file__).resolve().parent.glob("*.py")):
+            ok = re.search(r"(?m)^sys\.dont_write_bytecode = True", py.read_text(encoding="utf-8")) is not None
+            bad += not ok; total += 1
+            print(f"{'ok  ' if ok else 'FAIL'} {py.name}: sets sys.dont_write_bytecode, so a run from a staged copy writes no __pycache__ into it")
         ok, detail = migrate_floor_ok()
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} migrate-log: --id-floor-from takes a numbered file's prefix only and a legacy log's headings (floor 15)"

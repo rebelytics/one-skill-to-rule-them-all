@@ -1798,7 +1798,8 @@ the installed scripts in the same batch, with the starter set beside it at
 `skill-observations/references/` (`weekly-review.md`, Step 1 gate, names the
 refresh), then run the scan. Where `.bin/` is absent or cannot be
 refreshed, look for another copy in the workspace — a
-staged copy under `skill-updates/*/task-observer/scripts/` — and compare its
+staged copy of `task-observer` under `skill-updates/`, found at any depth
+(`find "<root>/skill-updates" -name task-observer -type d -prune`) — and compare its
 digest (`md5sum` or `sha256sum`, run on both sides) with the installed
 scripts BEFORE running it, and run it only on a match: a staged copy can
 be an unreleased version that nothing refreshes on install. With no

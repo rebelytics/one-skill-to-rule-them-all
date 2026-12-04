@@ -38,6 +38,8 @@ import re
 import sys
 from datetime import date
 
+sys.dont_write_bytecode = True   # a check run against a staged copy never writes into it
+
 # --- labels lifted into frontmatter; everything else stays in the body ------
 META_LABELS = {
     "Status": "status_raw",

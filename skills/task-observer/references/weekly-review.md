@@ -1787,8 +1787,9 @@ while someone is reviewing is contention for the same object, and every
 revision spends the reviewer's attention again from the beginning.
 
 **Enumerate every staged copy of the skill before seeding, whether or
-not it exists live.** `find "[workspace folder]/skill-updates" -maxdepth 2
--name "[skill-name]" -type d` (`find`, never a bare glob) and compare
+not it exists live.** `find "[workspace folder]/skill-updates" -name
+"[skill-name]" -type d -prune` (`find`, never a bare glob, and at any depth:
+a round can stage a skill one folder deeper, `<anchor>/<group>/<skill>`) and compare
 every hit against live (`scripts/diff-staged.sh`) — not only today's anchor. The presence check
 below is defined against a staged copy of the *live* file, so it is
 structurally blind to a draft that never went live, and that is the work
