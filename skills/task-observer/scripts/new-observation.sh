@@ -97,6 +97,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$root" ] || root="${TASK_OBSERVER_WORKSPACE:-}"
+# A child run (TASK_OBSERVER_ROLE=child, set by the launcher that started it)
+# writes nothing to the log: it reports observations in its final message.
+if [ "${TASK_OBSERVER_ROLE:-}" = child ]; then
+  echo "CHILD RUN — TASK_OBSERVER_ROLE=child: new-observation.sh writes nothing in a child run; report the observation in your final message to the caller" >&2; exit 1
+fi
 
 if [ -z "$slug" ]; then
   echo "usage: new-observation.sh [--body <entry-file>] <slug> [workspace-root]" >&2; exit 1

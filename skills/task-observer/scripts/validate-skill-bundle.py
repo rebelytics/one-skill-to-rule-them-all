@@ -3451,6 +3451,49 @@ def stagepatch_case(live, changed, allow, suffix):
         return r.returncode, r.stdout, out.read_text(encoding="utf-8") if out.is_file() else None
 
 
+def child_role_ok():
+    """TASK_OBSERVER_ROLE=child: the lookup runs query-only and says so, the
+    scan runs read-only, and the four writers refuse by name with exit 1 —
+    no file in skill-observations/ changes."""
+    import os
+    import subprocess
+    import shutil
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        so = root / "skill-observations"
+        log = so / "observation-log"
+        (log / "archive").mkdir(parents=True)
+        (log / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\nstatus: open\nskill: [foo]\n'
+                                       'use_evidence:\n---\nbody\n', encoding="utf-8")
+        (so / "checkpoints.log").write_text("", encoding="utf-8")
+        plan = pathlib.Path(tmp) / "plan.txt"
+        plan.write_text("0001-a.md status=parked\n", encoding="utf-8")
+        def snap():
+            return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        before = snap()
+        env = {k: v for k, v in os.environ.items() if k != "TASK_OBSERVER_WORKSPACE"}
+        env["TASK_OBSERVER_ROLE"] = "child"
+        bash = shutil.which("bash") or "bash"
+        def run(*a):
+            return subprocess.run([bash] + [str(x) for x in a], cwd=tmp, env=env, capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace")
+        res = {}
+        r = run(LOAD_SCRIPT, root, "foo")
+        res["load"] = r.returncode == 0 and "foo: 1 open observations" in r.stdout and "TASK_OBSERVER_ROLE=child: query only" in r.stdout
+        r = run(LOAD_SCRIPT, root, "foo", "--correct", "refused")
+        res["correct"] = r.returncode == 0 and "nothing to correct" in r.stdout
+        r = run(SCAN_SCRIPT, root)
+        res["scan"] = r.returncode == 0 and "--check: nothing written" in r.stdout
+        for key, args in (("new", (NEWOBS_SCRIPT, "a-slug", root)),
+                          ("extend", (EXTOBS_SCRIPT, "--session", "x", "1", root)),
+                          ("evidence", (ADDEV_SCRIPT, root, "0001-a.md", "2026-01-01 used — x")),
+                          ("fields", (SETFIELDS_SCRIPT, root, plan))):
+            r = run(*args)
+            res[key] = r.returncode == 1 and "CHILD RUN — TASK_OBSERVER_ROLE=child" in r.stderr
+        res["unchanged"] = snap() == before
+        return all(res.values()), f"{res}"
+
+
 def newobs_case(scenario, slug, body):
     """Run the helper over a fixture workspace; return (status, stdout,
     stderr, numbered files in the log, floor content or None, created text)."""
@@ -3994,6 +4037,10 @@ def selftest():
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} new-observation script: {name}"
                   + ("" if ok else f" (exit {rc}, files {files}, floor {floor!r}, err {err.strip()!r})"))
+        ok, detail = child_role_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} child run: TASK_OBSERVER_ROLE=child — the lookup query-only, the scan "
+              f"read-only, the four writers refuse; no workspace file changes" + ("" if ok else f" ({detail})"))
         ok, detail = tools_missing_ok(NEWOBS_SCRIPT, True)
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} new-observation script: commands off PATH, TOOLS MISSING, no file"

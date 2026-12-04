@@ -156,7 +156,7 @@ skill that never loads cannot announce that it was relevant.
 ### The activation block
 
 ```text
-(task-observer activation block — template of v3.13.0)
+(task-observer activation block — template of v3.15.0)
 Before the first tool call of any session, the first turn after a
 compaction included, and before writing or proposing a plan, invoke the
 task-observer skill AND run its Session Start Protocol: loading alone
@@ -184,9 +184,9 @@ in that file. It catches a skill that never ran.
 The task-observer workspace for this project is:
   [ABSOLUTE PATH]
 Every path the skill uses derives from that root, never from the working
-directory. A subagent dispatched by a session that runs this protocol does
-not run it and does not write to the log; it reports its findings to its
-caller.
+directory. A subagent dispatched by a session that runs this protocol, or
+a run whose environment sets TASK_OBSERVER_ROLE=child, does not run it and
+does not write to the log; it reports its findings to its caller.
 ```
 
 **The block carries only what has to act before the skill is loaded:**
@@ -2057,7 +2057,14 @@ it, so no `loaded` line); its open entries shape the brief. A controller
 that dispatches a specialist outside its own harness puts one line in
 the task context — `task-observer: the controller observes; report
 observations in your handoff` — because the specialist cannot see its
-caller.
+caller. A controller that starts another agent tool through a script
+also sets `TASK_OBSERVER_ROLE=child` in that launcher's environment: a
+role line is a sentence the child must prefer over the activation block
+in its own instruction file, and which wins varies from run to run,
+while the variable is enforced by the helpers — `skill-load.sh` runs as
+with `--query-only` and says so, the scan runs as with `--check`, and
+`new-observation.sh`, `extend-observation.sh`, `add-evidence.sh` and
+`set-fields.sh` refuse with `CHILD RUN` and write nothing.
 
 **A run that cannot write, or cannot get an approval answered, skips the
 write steps and reports back instead.** Three shapes: a child run with

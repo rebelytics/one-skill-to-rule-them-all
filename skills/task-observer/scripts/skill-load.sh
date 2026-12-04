@@ -35,6 +35,10 @@
 # logging, the lookup before briefing a delegate), where a `loaded` line
 # would record a load that never happened.
 #
+# TASK_OBSERVER_ROLE=child in the environment (a launcher sets it for a run
+# it starts): the lookup runs as with --query-only, one more line says so,
+# and --correct writes nothing.
+#
 # --correct: the Skill call in that batch was refused or errored, so the
 # `loaded` line above it is false. Run in the NEXT call, it appends
 #   YYYY-MM-DD HH:MM NOT loaded <skill-name> — <reason>
@@ -123,6 +127,14 @@ case "$root" in
   (/*|[A-Za-z]:[/\\]*) ;;
   (*) echo "workspace root must be an ABSOLUTE path, never relative to the cwd: got '$root'" >&2; exit 2 ;;
 esac
+# A child run (TASK_OBSERVER_ROLE=child, set by the launcher) writes nothing:
+# the lookup runs as with --query-only, and --correct has nothing to correct.
+child=
+if [ "${TASK_OBSERVER_ROLE:-}" = child ]; then
+  child=1
+  [ "$mode" = "--correct" ] && { echo "NOTE: $name: TASK_OBSERVER_ROLE=child — a child run writes no checkpoint line, so there is nothing to correct"; exit 0; }
+  mode=--query-only
+fi
 case "$name" in
   (*[,\ ]*) echo "one skill name per call: '$name' is a list — run one call per Skill invocation, in that invocation's batch" >&2; exit 2 ;;
   (*[!A-Za-z0-9:._/-]*) echo "skill name may hold only [A-Za-z0-9:._/-]: got '$name'" >&2; exit 2 ;;
@@ -236,6 +248,7 @@ if [ "$files" -gt 0 ] && [ "$parsed" -eq 0 ]; then
 fi
 
 printf '%s: %s open observations\n' "$name" "$count"
+[ -n "$child" ] && echo "TASK_OBSERVER_ROLE=child: query only, nothing written — a child run skips the Session Start Protocol and reports observations in its final message"
 [ -n "$matches" ] && printf '%s\n' "$matches"
 [ "$mode" = "--query-only" ] && exit 0
 

@@ -77,6 +77,11 @@ while [ $# -gt 0 ]; do
     (*) break ;;
   esac
 done
+# A child run (TASK_OBSERVER_ROLE=child, set by the launcher that started it)
+# writes nothing to the log: it reports observations in its final message.
+if [ "${TASK_OBSERVER_ROLE:-}" = child ] && [ -z "$check" ]; then
+  echo "CHILD RUN — TASK_OBSERVER_ROLE=child: set-fields.sh writes nothing in a child run; report the observation in your final message to the caller" >&2; exit 1
+fi
 [ $# -eq 2 ] || { echo "usage: set-fields.sh [--check] <workspace-root> <plan-file>" >&2; exit 2; }
 root=$1; plan=$2
 case $root in

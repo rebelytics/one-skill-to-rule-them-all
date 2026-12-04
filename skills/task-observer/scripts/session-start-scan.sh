@@ -30,6 +30,8 @@
 #                     as the session's start scan wrote them. A run that is
 #                     not a session start records nothing that says it is
 #                     one. Combines with --brief.
+#                     TASK_OBSERVER_ROLE=child in the environment (a launcher
+#                     sets it for a run it starts) implies it.
 #   --entries-to <file>
 #                     write the per-entry listing to <file>
 #                     instead of stdout, for a channel that caps the output
@@ -191,6 +193,8 @@ while [ $# -gt 0 ]; do
     (*) break ;;
   esac
 done
+# A child run (TASK_OBSERVER_ROLE=child, set by its launcher) is read-only.
+[ "${TASK_OBSERVER_ROLE:-}" = child ] && check=1
 root="${1:-${TASK_OBSERVER_WORKSPACE:-}}"
 # Nothing may follow the root: the loop above stops at it, so an option
 # written after it was never parsed — a trailing --entries-to silently fell
