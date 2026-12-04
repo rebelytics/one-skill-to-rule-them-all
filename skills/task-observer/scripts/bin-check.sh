@@ -88,11 +88,13 @@ fi
 # can carry one version, so the version gate above passes. The refusal names
 # both sides, and the check that tells them apart.
 stale_inst="re-hash the installed scripts into a new digests file and retry once before refreshing .bin/ or reporting either side as stale${iv:+ (an equal version, $iv, does not mean equal files)}"
-digest_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -c1-64; }
+# Read from stdin: sha256sum prefixes its line with a backslash when the file
+# NAME holds one (a Windows path), which shifted the cut digest by one byte.
+digest_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -c1-64; }
 for f in "$bin"/*.sh "$bin"/*.py; do
   [ -e "$f" ] || continue
   n=${f##*/}
-  want=$(awk -v n="$n" '{p=$2; sub(/^\*/, "", p); sub(/.*\//, "", p); if (p == n) {print $1; exit}}' "$dig")
+  want=$(awk -v n="$n" '{h=$1; sub(/^\\/, "", h); p=$2; sub(/^\*/, "", p); sub(/.*[\/\\]/, "", p); if (p == n) {print h; exit}}' "$dig")
   [ -n "$want" ] || { echo "BIN REFUSED — $n has no digest in the installed set ($dig): a stale .bin/, a file the install does not ship, or an installed copy older than .bin/ — $stale_inst" >&2; exit 3; }
   [ "$want" = "$(digest_of "$f")" ] || { echo "BIN REFUSED — $n differs from the installed script: a stale .bin/ (refresh it from the installed scripts: weekly-review.md, Step 1 gate, then re-run), or an installed copy older than .bin/ — $stale_inst" >&2; exit 3; }
 done

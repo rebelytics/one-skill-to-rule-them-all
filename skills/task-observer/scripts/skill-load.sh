@@ -200,7 +200,7 @@ fi
 # all three shapes the log uses: an inline [a, "b"] list, a plain scalar,
 # and a block list of `- a` lines below it. bare() strips a plugin
 # qualifier and a path, so both fields compare on the last segment.
-prog='function bare(t) { sub(/.*:/, "", t); sub(/.*\//, "", t); return t }
+prog='function bare(t) { sub(/.*:/, "", t); sub(/.*[\/\\]/, "", t); return t }
   function tok(t) {
     gsub(/^[[:space:]"\047]+|[[:space:]"\047]+$/, "", t)
     return t != "" && bare(t) == bare(want)

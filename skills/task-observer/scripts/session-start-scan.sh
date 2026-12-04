@@ -218,17 +218,17 @@ d="$root/skill-observations/observation-log"
 # names the resolution so the pin gets fixed.
 resolved=
 case ${root%/} in
-  (*/skill-observations)
+  (*[/\\]skill-observations)
     if [ ! -d "$d" ] && [ -d "${root%/}/observation-log" ]; then
-      root="${root%/}"; root="${root%/skill-observations}"; d="$root/skill-observations/observation-log"
+      root="${root%/}"; root="${root%[/\\]skill-observations}"; d="$root/skill-observations/observation-log"
       resolved="NOTE: root resolved: $root (argument named skill-observations/) — the workspace root is the directory that contains skill-observations/; fix the pin"
     fi ;;
 esac
 if [ ! -d "$d" ]; then
   r="${root%/}"
   case $r in
-    (*/skill-observations/observation-log) why="that is the log itself — pass '${r%/skill-observations/observation-log}', the directory that contains skill-observations/" ;;
-    (*/skill-observations) why="that is skill-observations/ itself — pass '${r%/skill-observations}', the directory that contains it" ;;
+    (*[/\\]skill-observations[/\\]observation-log) why="that is the log itself — pass '${r%[/\\]skill-observations[/\\]observation-log}', the directory that contains skill-observations/" ;;
+    (*[/\\]skill-observations) why="that is skill-observations/ itself — pass '${r%[/\\]skill-observations}', the directory that contains it" ;;
     (*) if [ ! -d "$root" ]; then why="the root does not exist — check the pinned path"
         elif [ -e "$root/skill-observations/log.md" ]; then why="a pre-3.0 log.md and no directory — run the migration (references/migration.md) first"
         elif [ ! -d "$root/skill-observations" ]; then why="no skill-observations/ — a first run: run the Workspace creation command (references/observation-log.md) first, or pass the workspace root"
@@ -450,7 +450,7 @@ elif [ -n "$mk_off" ]; then
   else
     finding "DUE: starter-set reconciliation — offer unanswered in $mo_k session(s) (marker offered: v$mo_v $mo_k); offer once, in a review or a session opened for skill work, never in another task's reply; a session that gets no answer rewrites the marker as 'offered: v${ship:-$mo_v} $((mo_k + 1))' (references/starter-principles.md, Reconciliation)"
   fi
-elif [ -z "$ship" ] && [ -z "$skill_dir" ] && case $(dirname "$0") in (*/skill-observations/.bin) true ;; (*) false ;; esac; then
+elif [ -z "$ship" ] && [ -z "$skill_dir" ] && case $(dirname "$0") in (*[/\\]skill-observations[/\\].bin) true ;; (*) false ;; esac; then
   # From .bin/ the install is out of reach (a device shell sees only the
   # workspace), so --skill-dir is no remedy there: the refresh's copy is.
   finding "NOTE: shipped starter set not found at $sp — the marker cannot be compared with it; this copy runs from skill-observations/.bin/, where --skill-dir cannot reach the install: refresh .bin/, which copies the installed references/starter-principles.md to skill-observations/references/ (references/weekly-review.md, Step 1 gate)"

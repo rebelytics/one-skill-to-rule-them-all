@@ -128,6 +128,12 @@ case $rc in
 esac
 if [ -n "$out" ]; then
   while IFS= read -r line; do
+    # diffutils 3.12 quotes a name holding a space or a backslash
+    # ('C:\x\live dir/a.md'), and double-quotes one holding a ' ("it's.md"):
+    # drop both quote characters so the patterns below see the paths as
+    # passed (a name that itself holds a quote character is then reported
+    # without it).
+    case $line in (*[\"\']*) line=${line//\'/}; line=${line//\"/} ;; esac
     case $line in
       ("Files $live/"*" and $staged/"*" differ") r=${line#"Files $live/"}; r=${r%%" and $staged/"*}; add "$r" ;;
       ("Only in $live: "*|"Only in $live/"*) r=${line#"Only in $live"}; r=${r/: //}; add "live only: ${r#/}" ;;
