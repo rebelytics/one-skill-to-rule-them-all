@@ -189,7 +189,9 @@ skill-observations/, not skill-observations/ itself) is:
 Every path the skill uses derives from that root, never from the working
 directory. A subagent dispatched by a session that runs this protocol, or
 a run whose environment sets TASK_OBSERVER_ROLE=child, does not run it and
-does not write to the log; it reports its findings to its caller.
+does not write to the log; it reports its findings to its caller. Another
+agent tool that reads this file only as a fallback for its own rules
+skips this block.
 ```
 
 **The block carries only what has to act before the skill is loaded:**
@@ -1399,6 +1401,9 @@ that stops it reading Claude Code files (for OpenCode,
 `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` skips every `CLAUDE.md` and
 `OPENCODE_DISABLE_CLAUDE_CODE=1` also skips `.claude` skills). When the
 block is installed, check which other tools on the machine read that file.
+The block's last sentence tells such a tool's model to skip it, a third
+guard for the case where neither switch was set; it is a sentence a model
+must prefer, so the two switches stay the remedy.
 
 ### Two harness behaviours that block the protocol rather than break it
 
