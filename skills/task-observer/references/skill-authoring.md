@@ -543,12 +543,16 @@ bodies render a single newline as a line break; draft metadata meant for
 another field (a label, a labels suggestion) never sits inside the body
 block; (2) **paste-check** — before hand-over, extract each block
 exactly as a paste would and compare it with the intended field value;
-(3) **read-back** — after posting, fetch the published title and body
-and compare them with the draft line by line, blank lines included,
-never through a whitespace-normalising comparison: a comparison that
-normalises away the property under test certifies nothing, and the
-person's copy path can drop structure that no check on the file can
-see. The same holds for every artefact handed over for pasting — an
+(3) **read-back** — after posting, run `python3
+scripts/readback-issue.py <draft-file> <owner/repo> <number>` (`--comment
+<draft-file> <owner/repo> <comment-id>` for a reply): it fetches the
+published title and body as JSON, compares them with the draft line by
+line, blank lines and the final newline included, refuses an empty
+side or a failed fetch, and runs a positive control before any verdict.
+Never compare through a whitespace-normalising comparison or an inline
+loop: a comparison that normalises away the property under test, or
+runs on two empty inputs, certifies nothing, and the person's copy path
+can drop structure that no check on the file can see. The same holds for every artefact handed over for pasting — an
 activation block, a hook entry, a handoff document; the config case
 carries its own read-back in `environments.md` ("A delegated setup step
 is not done until you have observed it").

@@ -3027,6 +3027,42 @@ BINCHECK_PY_FIXTURES = [
 # **Skill:** line, overrides for entry 88 or None, exit status, substring the
 # written file 0088-*.md must hold, substring it must NOT hold). The known
 # skills are companion-a and companion-b.
+READBACK_SCRIPT = pathlib.Path(__file__).resolve().parent / "readback-issue.py"
+# (name, comment mode, draft text, saved response or None for a non-JSON file, exit, stdout or stderr substring)
+READBACK_FIXTURES = [
+    ("an issue posted exactly: both fields IDENTICAL, the final newline not an extra line", False,
+     "A title\n\nPara one.\n\nPara two.\n", {"title": "A title", "body": "Para one.\n\nPara two.\n"}, 0,
+     "body: IDENTICAL (3 lines, 1 blank)"),
+    ("a body that lost a blank line in transit: DIFFERS names the line", False,
+     "A title\n\nPara one.\n\nPara two.\n", {"title": "A title", "body": "Para one.\nPara two.\n"}, 1,
+     "body: DIFFERS at line 2: draft '' / published 'Para two.'"),
+    ("a published body with one more trailing newline (the -q shape): DIFFERS", False,
+     "A title\n\nPara one.\n", {"title": "A title", "body": "Para one.\n\n"}, 1, "body: DIFFERS"),
+    ("a title that differs: DIFFERS on the title, the body still read", False,
+     "A title\n\nBody.\n", {"title": "**Title:** A title", "body": "Body.\n"}, 1, "title: DIFFERS at line 1"),
+    ("an empty published body: refused, no verdict", False, "A title\n\nBody.\n", {"title": "A title", "body": None}, 2,
+     "published body is empty"),
+    ("an empty draft: refused, two empty inputs never compare equal", True, "", {"body": ""}, 2, "draft's body is empty"),
+    ("a fetch that returned no JSON: refused, nothing compared", False, "A title\n\nBody.\n", None, 2, "not JSON"),
+    ("--comment: the whole draft is the body", True, "Thanks, fixed in 3.15.0.\n",
+     {"body": "Thanks, fixed in 3.15.0.\n"}, 0, "body: IDENTICAL (1 lines, 0 blank)"),
+]
+
+
+def readback_case(comment, draft, resp):
+    import json
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp) / "draft dir" / "reply.md"
+        d.parent.mkdir()
+        d.write_bytes(draft.encode("utf-8"))
+        j = pathlib.Path(tmp) / "resp.json"
+        j.write_text(json.dumps(resp) if resp is not None else "<html>rate limited</html>", encoding="utf-8")
+        r = subprocess.run([sys.executable, "-B", str(READBACK_SCRIPT)] + (["--comment"] if comment else [])
+                           + [str(d), "--json", str(j)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout + r.stderr
+
+
 MIGRATE_SCRIPT = pathlib.Path(__file__).resolve().parent / "migrate-log.py"
 MIGRATE_FIXTURES = [
     ("override siblings_checked and target_file reach the file", "???",
@@ -4192,6 +4228,11 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} migrate-log: the conformance count equals the written files (one siblings_checked empty)"
               + ("" if ok else f" ({detail})"))
+        for name, comment, draft, resp, want_rc, want in READBACK_FIXTURES:
+            rc, out = readback_case(comment, draft, resp)
+            ok = rc == want_rc and want in out
+            bad += not ok; total += 1
+            print(f"{'ok  ' if ok else 'FAIL'} readback script: {name}" + ("" if ok else f" (exit {rc}, {out.strip()!r})"))
         ok, detail = migrate_floor_ok()
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} migrate-log: --id-floor-from takes a numbered file's prefix only and a legacy log's headings (floor 15)"
