@@ -2287,6 +2287,19 @@ gated on it (files archive only when it's before today), so a dateless mark
 breaks the cross-session grace period. Do NOT archive same-session — the
 next write on a later day archives them.
 
+**An approved item that a later event delivers gets its trigger at
+landing.** Where the approved change reaches its target only through a
+merge, a pull request or an owner's install, the status writes it owes are
+not left in a note, a record line or the request's description, which no
+step reads at merge: they go into a parked observation whose
+`parked_until:` names the result (the rule in the installed or merged text,
+`observation-log.md`, "A park condition names the result, never your own
+vehicle") and whose body carries the exact `set-fields.sh` lines. The
+session-start scan lists it among the parked entries every session, and the
+first session that finds the result landed runs those lines. A status
+write the approval itself settles runs in the approval's turn, before any
+delegated work starts.
+
 **Step 7 — deliver and summarise.** Stage updated skills (see Delivery
 below). Save the complete record under
 `[workspace folder]/skill-observations/reviews/[date]/REVIEW.md`, using the
