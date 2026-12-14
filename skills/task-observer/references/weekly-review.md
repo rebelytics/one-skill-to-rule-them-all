@@ -2067,7 +2067,12 @@ not create; an explicit loop scope — a delegate enumerates only the
 skills and paths its brief names, never a listing of a shared anchor,
 and refuses to overwrite an existing `.seed/` file (`set -C` before the
 write); where delegates share an anchor, the brief says so and names the
-other delegates' skills as off-limits; whether the pass is a content pass or a reformat —
+other delegates' skills as off-limits; each delegate writes its own staging
+directory and the parent merges them, and a skill goes to the same delegate
+as every script or hook it cites, or the brief fixes the tool's interface for
+both; a rule about a delegate's conduct while staging is stated in the
+brief, never built into a tool's behaviour, where it binds every later
+caller; whether the pass is a content pass or a reformat —
 never both in one edit, and a snapshot of the staged directory taken
 before it (Delivery) — and an explicit rule that subagents do not change
 any observation's status and do not write observations (unless the brief
@@ -2618,6 +2623,20 @@ writes them from installed ones, for the install to copy with the bundle;
 otherwise its install offer says that the first session after the install
 refreshes `.bin/` before any bridged lookup. Without either, `bin-check.sh`
 refuses every bridged call from the install until someone refreshes it.
+
+**A staged skill and the tools it cites are checked against each other
+before install.** Where a round stages a skill together with a script,
+hook or helper it names — in one directory or by different agents — the
+gate greps every tool name, flag and output label the staged text cites
+and finds each in the staged tool's `--help` or source; a cited flag the
+tool does not take fails the gate, whichever side is right. A tool that
+reads a sibling file takes a path override, so its selftest runs against a
+staged tree, and the install re-runs every selftest on the installed copy.
+The last gate before an install counts as done is a cold dry run: a reader
+who wrote none of the round follows the staged text step by step against
+the staged tools and reports where they disagree. The failure shape: each
+agent passes its own checks, and the skill cites a flag the tool never
+grew.
 
 **Executable artefacts are staged like skills.** The second-violation rule
 makes the review produce barriers — a hook, a lint rule, a script a hook
