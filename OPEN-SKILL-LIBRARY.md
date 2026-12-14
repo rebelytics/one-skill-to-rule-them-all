@@ -37,7 +37,9 @@ A listing is not a security review: read a skill before you install it. This pag
 | Skill | What it does | Licence | Last skill update |
 |---|---|---|---|
 | [breadcrumb-navigation-audit](https://github.com/rebelytics/breadcrumb-navigation-audit) | Audits breadcrumb navigation across multilingual or multi-regional sites: visible UI, mobile and desktop parity, linking and BreadcrumbList structured data. | CC BY 4.0 | 2026-12 |
+| [core-web-vitals-diagnosis](https://github.com/rebelytics/core-web-vitals-diagnosis) | Diagnoses Core Web Vitals failures from a Search Console group report through field and lab evidence to a fix developers can act on. | CC BY 4.0 | 2026-12 |
 | [crawl-to-agent-instructions](https://github.com/rebelytics/crawl-to-agent-instructions) | Turns website crawl data into fix instructions a coding agent can act on, profiling each defect by the template element that emits it. | CC BY 4.0 | 2026-11 |
+| [crawler-verification-and-blocklist-review](https://github.com/rebelytics/crawler-verification-and-blocklist-review) | Verifies whether logged traffic is a genuine search-engine or SEO crawler, and reviews an IP blocklist for crawler and SEO impact before it is deployed. | CC BY 4.0 | 2026-12 |
 | [indexing-and-crawl-control](https://github.com/rebelytics/indexing-and-crawl-control) | Decides and evidences what search engines may crawl and index on a site, from noindex vs robots.txt to removal lists and faceted navigation. | CC BY 4.0 | 2026-12 |
 | [jsonld-validation-audit](https://github.com/rebelytics/jsonld-validation-audit) | Validates JSON-LD structured data at scale across every language and country version of a site, and verifies that a reported schema fix landed everywhere. | CC BY 4.0 | 2026-12 |
 | [pagination-independence-architecture](https://github.com/rebelytics/pagination-independence-architecture) | Designs category and listing architecture so a site's indexable value does not depend on paginated pages. | CC BY 4.0 | 2026-11 |
@@ -45,6 +47,7 @@ A listing is not a security review: read a skill before you install it. This pag
 | [schema-implementation](https://github.com/rebelytics/schema-implementation) | Implements schema.org structured data across a website, from page type analysis through developer-ready tickets to post-deployment verification. | CC BY 4.0 | 2026-11 |
 | [site-migration-planning](https://github.com/rebelytics/site-migration-planning) | Plans a site migration, relaunch or replatforming from concept to the weeks after launch so the old site's organic performance survives. | CC BY 4.0 | 2026-12 |
 | [title-meta-gap-fill](https://github.com/rebelytics/title-meta-gap-fill) | Completes title tags and meta descriptions across a large page set without rewriting what already works. | CC BY 4.0 | 2026-12 |
+| [update-impact-measurement](https://github.com/rebelytics/update-impact-measurement) | Attributes movements in search performance to their causes without overclaiming: algorithm updates, AI Overview click loss and migrations. | CC BY 4.0 | 2026-12 |
 
 ## International SEO
 
@@ -60,6 +63,7 @@ A listing is not a security review: read a skill before you install it. This pag
 | Skill | What it does | Licence | Last skill update |
 |---|---|---|---|
 | [analytics-shop-transaction-reconciliation](https://github.com/rebelytics/analytics-shop-transaction-reconciliation) | Reconciles an analytics tool's purchase tracking with the shop backend's orders at transaction-ID level, to measure the orders analytics misses and why. | CC BY 4.0 | 2026-12 |
+| [analytics-tracking-implementation](https://github.com/rebelytics/analytics-tracking-implementation) | Designs, audits and repairs how analytics and advertising data is collected, not what the numbers mean. | CC BY 4.0 | 2026-12 |
 | [ga4-bot-traffic-audit](https://github.com/rebelytics/ga4-bot-traffic-audit) | Audits a GA4 property for bot, scripted and other non-human traffic from the standard reports alone, and says what can and cannot be filtered. | CC BY 4.0 | 2026-12 |
 
 "Last skill update" is the month of the last commit on the default branch that touches the skill's own files: `SKILL.md`, `references/` or `scripts/`.
