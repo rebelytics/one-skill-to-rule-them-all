@@ -51,10 +51,13 @@
 # .bin/ file whose digest differs from, or is missing from, the installed set
 # (either side can be stale: the message names both, and the re-hash that
 # tells them apart),
-# a script name that is not a plain file name, or a failed version gate (refresh .bin/ from the installed scripts:
-# references/weekly-review.md, Step 1 gate), or a .py with no working Python 3
+# a script name that is not a plain file name, or a failed version gate (the
+# session refreshes .bin/ now from the installed scripts:
+# references/environments.md, "Where the scripts are not on the device"), or a .py with no working Python 3
 # to run it (its own line, `BIN REFUSED — no working Python 3`, never a digest
-# failure); 2 = usage. bash 3.2-compatible;
+# failure); 2 = usage, a first operand that is not a directory included (a
+# script name where the root belongs): that refusal prints the per-skill
+# lookup's literal command line. bash 3.2-compatible;
 # paths may contain spaces.
 
 set -u
@@ -68,10 +71,21 @@ root="${1:-}"; dig="${2:-}"; script="${3:-}"
 if [ -z "$root" ] || [ -z "$dig" ] || [ -z "$script" ]; then
   echo "$usage" >&2; exit 2
 fi
+# The order guessed wrong is the common misuse: a script name first, or no
+# digests operand. Each refusal below then prints the literal lookup line.
+look='the per-skill lookup, one call per skill: bash "<root>/skill-observations/.bin/bin-check.sh" "<root>" bin skill-load.sh "<root>" <skill>'
+if [ ! -d "$root" ]; then
+  case $root in
+    (*.sh|*.py) echo "BIN REFUSED — '$root' is a script name where the workspace root belongs; nothing ran. The order is <workspace-root> <digests-file|bin> <script> [args]; $look" >&2 ;;
+    (*) echo "BIN REFUSED — workspace root '$root' is not a directory; nothing ran. The order is <workspace-root> <digests-file|bin> <script> [args]; $look" >&2 ;;
+  esac
+  exit 2
+fi
+hint=; case $dig in (*.sh|*.py) hint=" — '$dig' stands where the digests file (or bin) belongs; $look" ;; esac
 case $script in
-  (*/*|*\\*|.*) echo "BIN REFUSED — '$script' is not a plain script name: name a file directly under .bin/" >&2; exit 3 ;;
+  (*/*|*\\*|.*) echo "BIN REFUSED — '$script' is not a plain script name: name a file directly under .bin/$hint" >&2; exit 3 ;;
   (*.sh|*.py) ;;
-  (*) echo "BIN REFUSED — '$script' is not a .sh or .py file: only those carry a digest check" >&2; exit 3 ;;
+  (*) echo "BIN REFUSED — '$script' is not a .sh or .py file: only those carry a digest check$hint" >&2; exit 3 ;;
 esac
 from_bin=
 if [ "$dig" = bin ]; then
@@ -87,16 +101,17 @@ bin="$root/skill-observations/.bin"
 field() { awk -v k="$1" '{s = $0; sub(/^[ \t]+/, "", s)} index(s, k ":") == 1 {v = substr(s, length(k) + 2); gsub(/["'"'"' \t\r]/, "", v); print v; exit}' "$2"; }
 [ -z "$(field verified_against "$dig")" ] || { echo "BIN REFUSED — '$dig' carries verified_against: it is the MANIFEST, not the installed digests" >&2; exit 3; }
 [ -n "$iv" ] || iv=$(field version "$dig")
-[ -z "$from_bin" ] || [ -n "$(field version "$dig")" ] || { echo "BIN REFUSED — .bin/digests.txt carries no version line: it was not written by the .bin/ refresh from the installed skill; refresh .bin/ (weekly-review.md, Step 1 gate)" >&2; exit 3; }
+now='refresh .bin/ now, in this session, from the installed scripts (references/environments.md, "Where the scripts are not on the device"), then re-run'
+[ -z "$from_bin" ] || [ -n "$(field version "$dig")" ] || { echo "BIN REFUSED — .bin/digests.txt carries no version line: it was not written by the .bin/ refresh from the installed skill; $now" >&2; exit 3; }
 iv=$(printf '%s' "$iv" | tr -d "\"' ")
 if [ -z "$iv" ]; then
   echo "bin-check: version gate skipped — no installed version (--installed-version, or a version: line in the digests file)" >&2
 else
   va=""; [ -r "$bin/MANIFEST" ] && va=$(field verified_against "$bin/MANIFEST")
-  [ -n "$va" ] || { echo "BIN REFUSED — .bin/MANIFEST has no verified_against: line; installed $iv: refresh .bin/ (weekly-review.md, Step 1 gate)" >&2; exit 3; }
+  [ -n "$va" ] || { echo "BIN REFUSED — .bin/MANIFEST has no verified_against: line; installed $iv: $now" >&2; exit 3; }
   newer=$(awk -v a="$iv" -v b="$va" 'BEGIN {na = split(a, x, "."); nb = split(b, y, "."); n = na > nb ? na : nb
     for (i = 1; i <= n; i++) { p = x[i] + 0; q = y[i] + 0; if (p > q) {print 1; exit} if (p < q) {print 0; exit} } print 0}')
-  [ "$newer" = 0 ] || { echo "BIN REFUSED — installed $iv is newer than .bin/MANIFEST verified_against $va: refresh .bin/ from the installed scripts (weekly-review.md, Step 1 gate), then re-run" >&2; exit 3; }
+  [ "$newer" = 0 ] || { echo "BIN REFUSED — installed $iv is newer than .bin/MANIFEST verified_against $va: $now; the next review does not do it for this session" >&2; exit 3; }
 fi
 # Either side can be the stale one: a long-lived or resumed session can hold
 # a snapshot of the install taken before .bin/ was refreshed, and two builds

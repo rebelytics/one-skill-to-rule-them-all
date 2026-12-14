@@ -3020,6 +3020,17 @@ BINCHECK_FIXTURES = [
     ("a digests line in sha256sum's escaped form for a backslash name (\\<digest> *C:\\\\…): the script runs",
      "escaped", 0, "hello a b", ""),
     ("the escaped form with a .bin/ copy that differs: still refused", "escdiffers", 3, "", "BIN REFUSED — hello.sh differs"),
+    ("the version-gate refusal names the session-side refresh and that it happens now", "older", 3, "",
+     "refresh .bin/ now, in this session, from the installed scripts (references/environments.md, "
+     "\"Where the scripts are not on the device\"), then re-run"),
+    ("a script name where the workspace root belongs: usage, exit 2, the literal lookup line printed, nothing ran",
+     "rootfirst", 2, "", "is a script name where the workspace root belongs; nothing ran. The order is <workspace-root> "
+     "<digests-file|bin> <script> [args]; the per-skill lookup, one call per skill: bash "
+     "\"<root>/skill-observations/.bin/bin-check.sh\" \"<root>\" bin skill-load.sh \"<root>\" <skill>"),
+    ("a workspace root that is not a directory: usage, exit 2, nothing ran", "rootmissing", 2, "",
+     "is not a directory; nothing ran"),
+    ("no digests operand (a script name in its place): refused, the literal lookup line printed", "nodigop", 3, "",
+     "'hello.sh' stands where the digests file (or bin) belongs; the per-skill lookup, one call per skill"),
 ]
 
 
@@ -3067,6 +3078,12 @@ def bincheck_case(scenario):
                 "bin" if scenario.startswith("bindig") else str(dig if scenario != "nodig" else pathlib.Path(tmp) / "none"),
                 {"absent": "gone.sh", "traverse": "../outside.sh", "abspath": str(outside), "noext": "MANIFEST"}.get(scenario, "hello.sh"),
                 "a", "b"]
+        if scenario == "rootfirst":     # the order guessed wrong: script, root, skill
+            args = ["bash", str(BINCHECK_SCRIPT), "skill-load.sh", str(root), "foo"]
+        if scenario == "rootmissing":
+            args = ["bash", str(BINCHECK_SCRIPT), str(root / "absent"), str(dig), "hello.sh", "a", "b"]
+        if scenario == "nodigop":       # no digests operand: the script name stands in its place
+            args = ["bash", str(BINCHECK_SCRIPT), str(root), "hello.sh", "a", "b"]
         r = subprocess.run(args, cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return r.returncode, r.stdout, r.stderr
 
