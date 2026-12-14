@@ -2603,6 +2603,15 @@ description of round directories: the two views diverge at a round that
 stages a skill for the first time in several rounds, whose previous copy,
 in an older directory, is that skill's only rollback.
 
+**A staged bundle of this skill carries its `.bin/` refresh.** Where the
+workspace keeps `skill-observations/.bin/`, a run that stages this skill
+also stages beside the bundle the matching `.bin/` scripts, a `MANIFEST`
+and a `digests.txt` written from the staged scripts as the Step 1 refresh
+writes them from installed ones, for the install to copy with the bundle;
+otherwise its install offer says that the first session after the install
+refreshes `.bin/` before any bridged lookup. Without either, `bin-check.sh`
+refuses every bridged call from the install until someone refreshes it.
+
 **Executable artefacts are staged like skills.** The second-violation rule
 makes the review produce barriers — a hook, a lint rule, a script a hook
 calls — and each of these refuses calls the moment it is live. Stage them
