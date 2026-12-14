@@ -332,7 +332,7 @@ every write by design is neither: defer, don't retry
 (`references/environments.md`, "A mode that forbids every write by design").
 
 **Deliverable-event flush.** Whenever a unit of work is declared complete
-to a human — a file handed over, a render, a staged skill file, a
+to a human — a file handed over, a render, an artifact published, a staged skill file, a
 completion notification, a final report, a finished todo batch — write any
 pending observation files at that moment; the flush rides on a tool call
 you were making anyway. A subagent hand-back is one too: before launching

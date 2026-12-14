@@ -2212,7 +2212,11 @@ first turn after any of them the protocol runs again in full — storage
 probe, frontmatter scan, review trigger, and the per-skill grep for every
 skill the task in front of you needs. Where the CLAUDE.md structural
 trigger reaches the resumed context it re-invokes the skill; do not rely on
-it having done so.
+it having done so. The re-run ends with one visible write: a line in
+`skill-observations/checkpoints.log` stating the resume, from which the
+every-3rd-completion count and the deliverable-event flush restart. A
+summary that lists earlier observation ids reads as logging already done;
+the line makes the restart a write, not a memory of earlier writes.
 
 **The rule that must hold late in a session sits early in SKILL.md.** A
 harness can re-supply the skill after a compaction as a copy cut short
