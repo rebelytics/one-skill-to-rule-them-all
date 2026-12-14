@@ -470,7 +470,13 @@ in the skill's own identifiers (file, section, script and field names) —
 since a report filed in one is invisible to a search in the other; where
 fewer than about 100 items are open, also read every open title; if a report
 is adjacent but distinct, reference it and delineate scope instead of
-duplicating it;
+duplicating it; a search API that rate-limits answers "no duplicates" for
+the queries it never ran, so where more than a few queries are planned or
+several repositories are checked in one run, list every issue and pull
+request in all states once through the regular API (`gh issue list --state
+all --limit 3000 --json number,title,body,state`, the same with `gh pr
+list`), save the dump and search it locally; the draft records which
+method ran and how many items it covered;
 (2) read the maintainer's stated contribution preference
 (README/CONTRIBUTING; merged community PRs are evidence that PRs are
 welcome, but the converse does not hold: a maintainer who reimplements
