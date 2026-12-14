@@ -1376,7 +1376,12 @@ one store and is pointed to, never copied (starter principle 29). Where a
 skill cannot be edited, the review's companion route applies
 (`weekly-review.md`, Step 2). The failure shape: a domain split across
 skills that are not siblings is reached by no sibling read, so each copy
-drifts and every load pays for all of them.
+drifts and every load pays for all of them. Where the repository or
+workspace the skill will live in cannot be read from this session, neither
+this grep nor the sibling read is waived: before drafting, ask the user,
+or a session that can reach it, for a listing of the skills, templates and
+instruction-file authorities already there, one line each, and draft only
+what none of them owns; a caveat in the deliverable is not the read.
 
 **When the extraction does happen, work brief-first.** Write the split
 rule once, before any file is touched — the test that decides where a
