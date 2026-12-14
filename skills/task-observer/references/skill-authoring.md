@@ -1281,7 +1281,12 @@ zero-line change hides among them. An untraced null is unreported, not a null.
 **Name the install route before proposing a structure.** Say how the skill
 will reach the installed set (a bundle the user installs, or the harness's
 skill card) and what that route can carry: an outline of four files agreed
-for a route that saves one is a structure folded after the fact.
+for a route that saves one is a structure folded after the fact. A skill
+written for publication takes the same route first: it is staged as a
+`-pub` copy (`skill-updates/<date>-pub/<skill>/`, with its `.skill` bundle
+and manifest entry), installed like any staged skill, and handed to the
+publishing pass from there; nothing is pushed from the draft directory,
+since a push from it publishes a tree the installed set never ran.
 
 **Building next to siblings: separate the inherited steps from the
 necessary ones.** A new member of a family inherits its siblings' shape,
