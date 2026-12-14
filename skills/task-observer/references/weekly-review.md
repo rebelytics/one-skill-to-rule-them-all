@@ -1905,8 +1905,9 @@ themselves commits to from several machines or sessions — the live
 directory is itself a copy that does not announce how far behind it is,
 and a stale local file looks exactly like a fresh one.
 
-So before seeding, fetch the upstream revision of every file about to be
-edited and diff it against live: identical → seed from live and record the
+So before seeding, where the instruction file carries Step 2's opt-in line
+("the review may check upstream versions"), fetch the upstream revision of
+every file about to be edited and diff it against live: identical → seed from live and record the
 revision; divergent with upstream ahead → pull upstream first, seed from that, and re-check
 whether the observation is already addressed there, because a maintainer
 who fixed it differently and better is the common case. This is the
@@ -1915,7 +1916,10 @@ applied to the agent's own tools. Divergent with live ahead — an install
 exported from a repository the user maintains (Step 2) — means the
 repository is behind: bring it level with live before seeding, never
 seed from the older copy. Name the revision staged from in the
-Step 7 summary.
+Step 7 summary. Without the opt-in line the review fetches nothing (a local
+checkout is still read): it seeds from live, writes `upstream: not checked
+(no opt-in)` in the manifest entry, and the Step 7 summary lists the copy
+as unverified against upstream.
 
 Two things fall out of the same fetch. It settles **section-level
 provenance** — whether the passage being edited is upstream content or a
