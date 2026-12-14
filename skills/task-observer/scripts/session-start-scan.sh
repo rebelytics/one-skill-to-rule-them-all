@@ -570,7 +570,7 @@ hd=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR=
 unfilled=$(printf '%s\n' "$hd" | sed -n 's/^U //p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$unfilled" ] && finding "UNFILLED — a header with an empty title: the helper's skeleton, a write in progress or abandoned; it holds its id, so fill it or decline it, never reuse or delete: $unfilled"
 dated=$(printf '%s\n' "$hd" | sed -n 's/^T //p' | LC_ALL=C sort | tr '\n' ' ')
-[ -n "$dated" ] && finding "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id: the helpers leave it out of the id derivation and the duplicate check; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with new-observation.sh --body <the moved file>, then delete the moved copy: $dated"
+[ -n "$dated" ] && finding "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id: the helpers leave it out of the id derivation and the duplicate check; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with new-observation.sh --body <the moved file> --not-a-restatement, then delete the moved copy: $dated"
 idmis=$(printf '%s\n' "$hd" | sed -n 's/^I \(.*\) \(.*\)$/\1 (id: \2)/p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$idmis" ] && finding "NOTE: id: does not read as the filename prefix — another entry's id retyped, or a body written into the wrong file; fix the field, never the filename, after reading the body: $idmis"
 datemis=$(printf '%s\n' "$hd" | sed -n 's/^D //p' | LC_ALL=C sort | awk -F '\t' '{s = s (NR > 1 ? " " : "") $1 " (date: " $2 ")"} END {print s}')

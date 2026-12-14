@@ -3363,6 +3363,7 @@ GOOD_BODY = ('---\nid: __ID__\ntitle: "t"\nstatus: open            # open | acti
              'type: open-source       # open-source | internal\nskill: [foo]\n'
              'siblings_checked: "none — no family"\ndate: __DATE__\n---\n\n'
              '**Issue:** `$(date)` on __DATE__ as #__ID__\n')
+RESTATE_FILES = ["0003-a.md", "0004-b.md", "0005-c.md"]
 NEWOBS_FIXTURES = [
     ("a date-prefixed file in the log: its year is not an id — 0002 issued, the file named on stderr",
      "dated", "probe", None, 0, "/0002-probe.md", "NOTE: DATE-PREFIXED NAME — not an observation id",
@@ -3421,6 +3422,18 @@ NEWOBS_FIXTURES = [
     ("--body with a 200-character title of two-byte letters: counted in characters, created",
      "empty", "long-title", GOOD_BODY.replace('title: "t"', 'title: "' + "\u00e9" * 200 + '"'), 0,
      "/0001-long-title.md", "", ["0001-long-title.md"], "1"),
+    ("--body naming a skill an open entry names: RESTATEMENT CHECK lists it, a resolved one is left out, nothing written",
+     "restate", "same-skill", GOOD_BODY, 1, "", "  0003-a.md (shares skill: foo) — \"labels fade on the shelf\"",
+     RESTATE_FILES, None),
+    ("--body naming a target_file an open entry names in a block list: refused, nothing written",
+     "restate", "same-file", GOOD_BODY.replace("skill: [foo]", "skill: []\ntarget_file: [notes/runbook.md]"), 1, "",
+     "0005-c.md (shares target_file: notes/runbook.md)", RESTATE_FILES, None),
+    ("--body naming only targets no open entry names: created, no list",
+     "restate", "other-skill", GOOD_BODY.replace("skill: [foo]", "skill: [bar]"), 0, "/0006-other-skill.md", "",
+     RESTATE_FILES + ["0006-other-skill.md"], "6"),
+    ("--not-a-restatement: the list prints on stderr and the entry is created",
+     "restate-ok", "read-them", GOOD_BODY, 0, "/0006-read-them.md", "NOTE: --not-a-restatement",
+     RESTATE_FILES + ["0006-read-them.md"], "6"),
 ]
 
 
@@ -3749,6 +3762,12 @@ def newobs_case(scenario, slug, body):
         if scenario == "dated":   # a hand-written file named for a date, with no id: field
             (log / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\n---\n', encoding="utf-8")
             (log / "2026-01-01-hand-note.md").write_text('---\ntitle: "hand"\n---\n', encoding="utf-8")
+        if scenario in ("restate", "restate-ok"):   # open on foo, resolved on foo, open on a file (block list, CRLF)
+            (log / "0003-a.md").write_text('---\nid: 3\ntitle: "labels fade on the shelf"\nstatus: open   # open\n'
+                                           'skill: [foo, baz]\n---\n', encoding="utf-8")
+            (log / "0004-b.md").write_text('---\nid: 4\ntitle: "done"\nstatus: actioned\nskill: [foo]\n---\n', encoding="utf-8")
+            (log / "0005-c.md").write_bytes(b'---\r\nid: 5\r\ntitle: "runbook gap"\r\nstatus: open\r\nskill: []\r\n'
+                                            b'target_file:\r\n  - "notes/runbook.md"\r\n---\r\n')
         if scenario == "hidden":
             (log / "other").mkdir()
             (log / "other" / "0001-x.md").write_text("---\nid: 1\n---\n", encoding="utf-8")
@@ -3758,6 +3777,8 @@ def newobs_case(scenario, slug, body):
         elif body is not None:
             (pathlib.Path(tmp) / "body.md").write_text(body, encoding="utf-8")
             args += ["--body", str(pathlib.Path(tmp) / "body.md")]
+        if scenario.endswith("-ok"):
+            args += ["--not-a-restatement"]
         args += [slug, str(root)]
         env = {k: v for k, v in os.environ.items() if k != "TASK_OBSERVER_WORKSPACE"}
         r = subprocess.run(args, cwd=tmp, env=env, capture_output=True, text=True,
@@ -4278,8 +4299,9 @@ def selftest():
                 # and every field of the core template, in its order
                 ok = ok and [l.split(":")[0] for l in text.splitlines()[1:-1]] == SKELETON_FIELDS
             if ok and want_rc == 0 and body is not None:  # the copy: placeholders filled, the span verbatim
-                ok = ("id: 1\n" in text and f"date: {today}\n" in text and "`$(date)`" in text
-                      and f"on {today} as #1\n" in text and "__ID__" not in text)
+                k = int(pathlib.Path(out.strip()).name[:4])
+                ok = (f"id: {k}\n" in text and f"date: {today}\n" in text and "`$(date)`" in text
+                      and f"on {today} as #{k}\n" in text and "__ID__" not in text)
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} new-observation script: {name}"
                   + ("" if ok else f" (exit {rc}, files {files}, floor {floor!r}, err {err.strip()!r})"))

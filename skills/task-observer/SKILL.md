@@ -277,9 +277,9 @@ the open observations that name the same target skill at write
 time — never from the session-start scan, which a sibling session's write
 makes stale within minutes (`bash "<skill directory>/scripts/skill-load.sh" "[ABSOLUTE PATH]" <skill-name> --query-only`,
 root first and the option last, which writes no `loaded` line, or `find observation-log -name
-'*.md' -exec grep -l -E "^(skill|target_file):.*<bare-name>" {} +`) and read those titles. If the
-finding is the same one restated — the same rule, the same failure shape, a
-different example — extend the existing entry instead, never a new file
+'*.md' -exec grep -l -E "^(skill|target_file):.*<bare-name>" {} +`) and read those titles; `new-observation.sh --body`
+lists them itself and creates nothing until `--not-a-restatement` says you read them. If the finding is the same one
+restated — the same rule, the same failure shape, a different example — extend the existing entry instead, never a new file
 (`references/observation-log.md`, "Editing an existing observation", holds
 the steps; the `title:` still names the finding in one line).
 

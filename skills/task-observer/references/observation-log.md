@@ -422,7 +422,7 @@ The snippet leaves the derived number in `$next_id` and the target path in
 `$f`; append `printf '%04d\n' "$next_id"` if you also want the filename
 prefix echoed.
 
-**`bash scripts/new-observation.sh [--body <file>] <slug> [workspace-root]` is
+**`bash scripts/new-observation.sh [--body <file>] [--not-a-restatement] <slug> [workspace-root]` is
 this snippet as one command.** It performs the same steps in the same order —
 sweep, id, prefix guard, noclobber create, floor write — plus one the inline
 snippet lacks: before the prefix guard it claims the number with a noclobber
@@ -436,7 +436,12 @@ retype it and a scan that meets the file mid-write reports it UNFILLED (a
 header with an empty `title:`), never LOST; `--body <file>` builds the filled
 copy beside it and renames it into place, so the file holds the skeleton or
 the whole body, never a part, and a `NOTE:` on stderr names a body whose `id:`
-is not the one issued. It takes the pinned workspace root as its second
+is not the one issued. Before any write, `--body` runs the core's
+restatement check itself: it lists the open entries whose `skill:` or
+`target_file:` shares a member with the body's (`RESTATEMENT CHECK`, file
+and title each) and creates nothing until the caller re-runs with
+`--not-a-restatement`, having read them and found none is this finding; a
+check the caller runs before the write is one it can skip. It takes the pinned workspace root as its second
 argument or from `TASK_OBSERVER_WORKSPACE`, refuses a relative root, a
 malformed slug or a missing `observation-log/archive/` (halt and re-probe;
 never recreate from a writer), and prints the created path on stdout. Where it
@@ -453,7 +458,7 @@ claimed or created. The renumber: keep the number on the file that is cited
 (weekly-review.md, Step 1), else on the earlier one (by `date:`); move the
 other out of the listing by renaming it with a leading dot, which no
 `[0-9]*.md` glob sees; set its `id:` to `__ID__`; re-create it with
-`--body <the moved file>` (a resolved entry, which the body check refuses, is
+`--body <the moved file> --not-a-restatement` (a resolved entry, which the body check refuses, is
 re-created without `--body` and filled in place); then delete the moved copy
 and note the old number in the new body. One `rename<TAB><file><TAB>next` line
 through `scripts/set-fields.sh` does the same in one step, with no delete: the

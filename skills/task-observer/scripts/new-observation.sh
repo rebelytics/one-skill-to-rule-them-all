@@ -3,7 +3,7 @@
 # as one command that cannot be split.
 #
 # Usage:
-#   bash scripts/new-observation.sh [--body <entry-file>] <slug> [workspace-root]
+#   bash scripts/new-observation.sh [--body <entry-file>] [--not-a-restatement] <slug> [workspace-root]
 #
 #   <slug>            kebab-case, no id prefix, no extension ("short-slug")
 #   [workspace-root]  the pinned absolute workspace path — the directory that
@@ -33,6 +33,15 @@
 #                     session's scan would catch too late; a rule with no
 #                     gate behind it is a convention; the gate is here
 #                     because this is the only write path.
+#   --not-a-restatement with --body: the caller has read the open entries
+#                     that share the body's `skill:` or `target_file:` and
+#                     this finding is none of them. Without it, a body whose
+#                     targets an open entry shares is refused (RESTATEMENT
+#                     CHECK) with those entries' files and titles, and
+#                     nothing is written; with it, the same list prints on
+#                     stderr and the create goes ahead. The check runs here,
+#                     inside the write, because a check the caller runs
+#                     before the write is one it can skip.
 #
 # Prints the created file's absolute path on stdout (one line) and exits 0.
 # Any guard firing prints its message on stderr and exits 1 with NO file
@@ -56,7 +65,8 @@
 # is the only write path.
 #
 # Steps, in order: body header check (--body only; a refusal touches
-# nothing) → archival sweep of stale resolved files (a side effect of
+# nothing) → restatement check against the open entries (--body only; a
+# refusal touches nothing) → archival sweep of stale resolved files (a side effect of
 # deriving the id, never a separate duty; a same-named archived file is
 # never overwritten) → id = max(active prefixes, archive prefixes,
 # .id-floor) + 1, the listing guarded against find's count before the floor
@@ -78,9 +88,10 @@
 
 set -u
 
-slug=; root=; body=; npos=0
+slug=; root=; body=; npos=0; notre=
 while [ $# -gt 0 ]; do
   case $1 in
+    (--not-a-restatement) notre=1; shift ;;
     (--body)
       [ $# -ge 2 ] || { echo "--body needs a file argument" >&2; exit 1; }
       body=$2; shift 2 ;;
@@ -104,7 +115,7 @@ if [ "${TASK_OBSERVER_ROLE:-}" = child ]; then
 fi
 
 if [ -z "$slug" ]; then
-  echo "usage: new-observation.sh [--body <entry-file>] <slug> [workspace-root]" >&2; exit 1
+  echo "usage: new-observation.sh [--body <entry-file>] [--not-a-restatement] <slug> [workspace-root]" >&2; exit 1
 fi
 # --- the tools: a missing command is named once, before anything runs -------
 miss=
@@ -227,6 +238,42 @@ if [ ! -d "$d" ] || [ ! -d "$d/archive" ]; then
   exit 1
 fi
 
+# --- restatement check: open entries on the body's targets, before any write ---
+# The body's `skill:` and `target_file:` members (an inline [ ] list, a bare
+# value or a block list) are matched against every open active entry's, skill
+# against skill and file against file. An entry another session wrote a
+# minute ago is in the listing, which a list read at session start is not.
+if [ -n "$body" ]; then
+  tg='function emit(k, v) { gsub(/^[[:space:]"\047]+|[[:space:]"\047]+$/, "", v); if (v != "") print k "\t" v }
+    function take(k, v,   n, i, a) { sub(/[[:space:]]+#.*$/, "", v); if (v ~ /^\[/) { gsub(/^\[|\][[:space:]]*$/, "", v); n = split(v, a, ","); for (i = 1; i <= n; i++) emit(k, a[i]) } else emit(k, v) }
+    { sub(/\r$/, "") }
+    FNR == 1 { sub(/^\357\273\277/, ""); fm = /^---[[:space:]]*$/; blk = ""; if (!fm) nextfile; next }
+    fm && /^---[[:space:]]*$/ { nextfile }
+    fm && blk != "" && /^[[:space:]]+-[[:space:]]/ { v = $0; sub(/^[[:space:]]+-[[:space:]]+/, "", v); take(blk, v); next }
+    fm { blk = "" }
+    fm && /^(skill|target_file):/ { k = ($0 ~ /^skill:/ ? "skill" : "target_file"); v = $0; sub(/^[a-z_]+:[[:space:]]*/, "", v); if (v == "") blk = k; else take(k, v) }'
+  want=$(LC_ALL=C awk "$tg" "$body")
+  if [ -n "$want" ]; then
+    # one awk over the whole set, never a process per file (a large log)
+    same=$(cd "$d" && W="$want" LC_ALL=C awk 'function emit(k, v) { gsub(/^[[:space:]"\047]+|[[:space:]"\047]+$/, "", v); if (v != "" && hit == "" && ((k "\t" v) in s)) hit = k ": " v }
+      function take(k, v,   n, i, a) { sub(/[[:space:]]+#.*$/, "", v); if (v ~ /^\[/) { gsub(/^\[|\][[:space:]]*$/, "", v); n = split(v, a, ","); for (i = 1; i <= n; i++) emit(k, a[i]) } else emit(k, v) }
+      BEGIN { n = split(ENVIRON["W"], a, "\n"); for (i = 1; i <= n; i++) s[a[i]] = 1 }
+      { sub(/\r$/, "") }
+      FNR == 1 { sub(/^\357\273\277/, ""); fm = /^---[[:space:]]*$/; blk = ""; st = ""; ti = ""; hit = ""; if (!fm) nextfile; next }
+      fm && /^---[[:space:]]*$/ { if (st == "open" && hit != "") print "  " FILENAME " (shares " hit ") — " ti; nextfile }
+      fm && blk != "" && /^[[:space:]]+-[[:space:]]/ { v = $0; sub(/^[[:space:]]+-[[:space:]]+/, "", v); take(blk, v); next }
+      fm { blk = "" }
+      fm && /^status:/ { st = $2; gsub(/["\047]/, "", st) }
+      fm && /^title:/ { ti = $0; sub(/^title:[[:space:]]*/, "", ti) }
+      fm && /^(skill|target_file):/ { k = ($0 ~ /^skill:/ ? "skill" : "target_file"); v = $0; sub(/^[a-z_]+:[[:space:]]*/, "", v); if (v == "") blk = k; else take(k, v) }' [0-9]*.md 2>/dev/null)
+    if [ -n "$same" ] && [ -z "$notre" ]; then
+      printf 'RESTATEMENT CHECK — no file created; open entries share this body'"'"'s skill: or target_file:. Read each; if one holds this finding (the same rule or failure shape, a different example), extend it with scripts/extend-observation.sh instead; otherwise re-run with --not-a-restatement:\n%s\n' "$same" >&2
+      exit 1
+    fi
+    [ -n "$same" ] && printf 'NOTE: --not-a-restatement — open entries on the same targets, read by the caller:\n%s\n' "$same" >&2
+  fi
+fi
+
 today=$(date +%F)
 
 # --- archival sweep: stale resolved files move before the id is read --------
@@ -260,7 +307,7 @@ floor=$(sed '1!d; s/[^0-9]//g' "$d/archive/.id-floor" 2>/dev/null); floor=$((10#
 # not an id: its year would become the highest prefix and the next id. It is
 # left out of the listing, the count and the duplicate check, and named.
 dated=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p#"$d"/}"; done | grep -E '(^|/)[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' || true)
-[ -z "$dated" ] || printf 'NOTE: DATE-PREFIXED NAME — not an observation id, left out of the id derivation: %s; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with --body <the moved file>, then delete the moved copy\n' "$(printf '%s' "$dated" | tr '\n' ' ')" >&2
+[ -z "$dated" ] || printf 'NOTE: DATE-PREFIXED NAME — not an observation id, left out of the id derivation: %s; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with --body <the moved file> --not-a-restatement, then delete the moved copy\n' "$(printf '%s' "$dated" | tr '\n' ' ')" >&2
 for attempt in 1 2 3; do
   ids=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p##*/}"; done | grep -vE '^[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' | grep -oE '^[0-9]+')
   [ "$(printf '%s' "$ids" | grep -c .)" -eq "$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' ! -name '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*' | wc -l)" ] && break
@@ -290,7 +337,7 @@ if [ -n "$dup" ]; then
     printf 'RESURRECTED — %s is byte-identical to %s: a sync or mirror restored an archived entry; no id is issued while it stands. Remove the active copy (never renumber it) and record the sync client (references/environments.md, "Stable is not the same as always available")\n' "$d1" "$d2" >&2
     exit 1
   fi
-  printf 'DUPLICATE PREFIX — id %s is carried by both %s and %s; no id is issued while it stands. Renumber first: keep the number on the file something cites, else the earlier one (by date:); move the other out of the listing (rename it with a leading dot), set its id: to __ID__, re-create it with --body <the moved file>, then delete the moved copy; or renumber it in one step with a set-fields.sh rename line (references/observation-log.md, "Assigning an id")\n' \
+  printf 'DUPLICATE PREFIX — id %s is carried by both %s and %s; no id is issued while it stands. Renumber first: keep the number on the file something cites, else the earlier one (by date:); move the other out of the listing (rename it with a leading dot), set its id: to __ID__, re-create it with --body <the moved file> --not-a-restatement, then delete the moved copy; or renumber it in one step with a set-fields.sh rename line (references/observation-log.md, "Assigning an id")\n' \
     "$dn" "${rest%%|*}" "${rest#*|}" >&2
   exit 1
 fi
