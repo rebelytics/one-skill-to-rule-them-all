@@ -2816,6 +2816,29 @@ def load_query_ok():
     return ok, f"exits {rc0}/{rc1}/{rc2}, checkpoint lines {ck0}/{ck1}/{ck2}, out {out1!r}"
 
 
+def load_deferred_ok():
+    """--deferred "<mode>" prints the lookup and writes one `loaded` line
+    ending ` (deferred from <mode>)`; with no mode text it is refused and
+    writes nothing."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        log = root / "skill-observations" / "observation-log"
+        log.mkdir(parents=True)
+        (log / "0001-a.md").write_text("---\nid: 1\nskill: [x]\nstatus: open\n---\n", encoding="utf-8")
+        ck = root / "skill-observations" / "checkpoints.log"
+        ck.write_text("", encoding="utf-8")
+        run = lambda *a: subprocess.run(["bash", str(LOAD_SCRIPT), str(root), "x", *a], cwd=tmp,
+                                        capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r0 = run("--deferred")
+        n0 = len(ck.read_text(encoding="utf-8").splitlines())
+        r1 = run("--deferred", "plan mode")
+        lines = ck.read_text(encoding="utf-8").splitlines()
+        ok = (r0.returncode == 2 and n0 == 0 and r1.returncode == 0 and r1.stdout == "x: 1 open observations\n0001-a.md\n"
+              and len(lines) == 1 and lines[0][17:] == "loaded x — 1 open observations (deferred from plan mode)")
+        return ok, f"exits {r0.returncode}/{r1.returncode}, lines {lines!r}, out {r1.stdout!r}"
+
+
 def load_loop_ok():
     """Two loads chained in one shell: the second is BATCH REFUSED, exit 2,
     one `loaded` line; the same two loads from two separate shells both
@@ -4165,6 +4188,10 @@ def selftest():
         ok, detail = load_query_ok()
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} skill-load script: --query-only prints the same lookup and appends nothing"
+              + ("" if ok else f" ({detail})"))
+        ok, detail = load_deferred_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} skill-load script: --deferred \"<mode>\" writes the loaded line ending (deferred from <mode>); no mode text is refused"
               + ("" if ok else f" ({detail})"))
         ok, detail = load_loop_ok()
         bad += not ok; total += 1

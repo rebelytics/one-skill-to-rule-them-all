@@ -1560,7 +1560,8 @@ and its writes deferred.
 1. Run the read steps normally: the scan, the review-date check, the
    per-skill lookup. A read-only session is fully observant. Run them
    in a command of their own, without the scan's `checkpoints.log`
-   append: a mode can refuse a command that mixes a read with a write as
+   append, and the lookup with `--query-only`, since its default form
+   appends a `loaded` line: a mode can refuse a command that mixes a read with a write as
    a whole, and the refusal takes the reads with it. The scan script
    writes that line, so a mode that refuses it gets the flat reads
    (`observation-scan.md`, "A refused snippet is a degraded path, never a
@@ -1575,7 +1576,9 @@ and its writes deferred.
 4. Flush in the first write-capable turn, before other work, running
    the id snippet (or the helper) before each write. End the deferred
    `checkpoints.log` line with `(deferred from <mode>)`, so a reader of
-   the file dates the protocol to the session start, not to the flush.
+   the file dates the protocol to the session start, not to the flush;
+   a held-back lookup's line is written by `skill-load.sh <root> <skill>
+   --deferred "<mode>"`, one call per skill, never by hand.
 
 Tell the two apart by the refusal's own words: a mode names itself and
 refuses every write, a gatekeeper names a classifier or a rule and
