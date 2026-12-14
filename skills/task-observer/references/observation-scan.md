@@ -380,6 +380,19 @@ or error branch, count the real inputs that reach it today: zero means
 the input is missing or the branch is unnecessary, and a green unit test
 does not tell the two apart.
 
+**A guard proves a probe can refuse, never that it can discriminate.** An
+empty-result check shows the instrument can say no; a control shows it can
+tell yes from no, and only a pair does that: two inputs from the same object
+through the same pipeline, one that must match and a near-miss that must
+not. Before grepping an index, print its stated organising axis (what one
+entry is keyed by) beside the hit count, and probe it with a term in its
+vocabulary that does not apply to the subject: a hit on that term means the
+index matches words, not the subject. For structured data, print the file's
+shape — top-level type, a sample of keys, one record — beside any count
+taken from it. A refuter registered before the run states the result that
+would fire it; one named after the result has already been read is a
+reading, not a test.
+
 **A claim about how an external system behaves is an instrument reading,
 and gets the same guard — whatever produced it.** Whether it comes from a
 delegated agent's report, from a tool written this session, or from the
