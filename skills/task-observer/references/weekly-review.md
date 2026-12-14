@@ -1728,7 +1728,9 @@ the summary carries.
    must name an observation whose `skill:` lists this skill. An item with
    no hit stops the round until its carrier is written (How to Log) and
    queued; the round's summary lists each promised item beside its carrier
-   id. A reply is not a queue: promised items with no carrier once missed
+   id. Each carrier is created before any reply, record line or other
+   carrier cites it, and cited by slug until its create has printed the id
+   (`observation-log.md`, "Referencing observations"). A reply is not a queue: promised items with no carrier once missed
    the very line their replies named.
 
 **Standing rule — the review that changes a published skill bumps its

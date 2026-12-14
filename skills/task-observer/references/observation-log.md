@@ -961,6 +961,12 @@ From the core: an id must fall inside the range across `observation-log/`,
 `archive/` and `.id-floor`; one far outside it is a line number misread as an
 id.
 
+**An id is cited only after its create printed it.** A run that plans
+several carriers creates each before writing any text that cites it — a
+`resolution:`, a reply draft, a summary, another entry's body — or cites
+it by slug until the create has printed its id: a planned id is a guess at
+the counter, and another writer can take the number first.
+
 Rules: core, Referencing Observations. In chat, every surfaced id reads
 `observation NNNN` — in a review offer, a checkpoint summary, a status
 line — never a bare number, which the user cannot tell from a count.

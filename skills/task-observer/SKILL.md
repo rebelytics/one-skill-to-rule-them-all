@@ -498,8 +498,8 @@ its refusals, the `use_evidence:` insert and the `DECIDED:` title prefix:
 
 ## Referencing Observations
 
-Cite an observation by the `id` field in its frontmatter (= the `NNNN-`
-filename prefix), never a `grep -n` line number; in chat write every surfaced
+Cite an observation by the `id` field in its frontmatter (= the `NNNN-` filename prefix), never a `grep -n` line
+number, and only once a create has printed it — a planned carrier by its slug until then; in chat write every surfaced
 id as `observation NNNN`, never a bare number; one far outside the issued range is a
 line number misread as an id (`references/observation-log.md`, "Referencing observations").
 
