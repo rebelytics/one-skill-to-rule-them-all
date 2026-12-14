@@ -2510,7 +2510,11 @@ cross-reference until the backtick no longer starts with the prefix is
 disguising a reference to satisfy a linter; (2) the artefact presented
 is the bundle, or the card on the skill-card route (`references/skill-authoring.md`,
 editing rule 5) — bare file links fail this gate — and every staged bundle
-is presented (Step 7's staged/presented count); the number of cards is
+is presented (Step 7's staged/presented count): sent into the conversation
+with the harness's file-send tool where one exists, one card per bundle
+captioned in one line (skill, version, why), beside its workspace path, so
+a run that only names the path has not delivered, and as the staged path
+and a change summary where none exists; the number of cards is
 never a reason to present fewer, since each card is an install decision
 the user makes either way; (3) each staged skill's folded frontmatter
 description is at most 1024 characters (soft warning above ~900); (4)
