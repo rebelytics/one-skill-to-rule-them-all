@@ -1932,7 +1932,9 @@ SCAN_FIXTURES = [
     ("healthy log scans: counts line, one checkpoint line", "healthy", True, 0,
      "files: 2  parsed: 2  suspect (awk, a floor): 1", 1, "NOTE: pointer"),
     ("the suspect-YAML NOTE names each file with its rule and key, archive/ included", "susarch", True, 0,
-     "or a comment): 0002-b.md rule 3 title, archive/0009-z.md rule 5 source — quote", 1, "`x`"),
+     "which YAML cuts there): 0002-b.md rule 3 title, archive/0009-z.md rule 5 source — quote", 1, "`x`"),
+    ("an unquoted ' #' in a free-text value is rule 9; a comment after a status word is not", "hashcut", True, 0,
+     "which YAML cuts there): 0002-b.md rule 9 session_context — quote", 1, "rule 9 status"),
     ("no header parses: guard halts before the checkpoint", "broken", True, 1,
      "SCAN COMMAND BROKEN", 0, ""),
     ("no workspace root: refused, nothing written", "healthy", False, 2, "", 0, ""),
@@ -2174,6 +2176,9 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
                                  ("0003-c.md", '---\nid: 3\ntitle: "done"\nstatus: actioned\ndate: 2999-01-01\n---\n'),
                                  ("0004-d.md", '---\nid: 4\ntitle: "new"\nstatus: "open"   # open\ndate: 2999-01-01\n---\n'),
                                  ("0005-e.md", '---\nid: 5\ntitle: "bare"\ndate: 2999-01-02\n---\n')],
+                    # a commented status: line, then a free-text value holding ' #' unquoted
+                    "hashcut": [("0002-b.md", '---\nid: 2\ntitle: "hash"\nstatus: open   # open | actioned\n'
+                                 'session_context: recount of crate #7 in the tile shipment, then more text\n---\n')],
                     "resolved": [("0002-b.md", '---\nid: 2\ntitle: "defect still present"\n'
                                   'status: actioned        # open | actioned\nresolved: 2026-01-01\n---\n')]}
             for f, text in rest.get(scenario, [("0002-b.md", "---\nid: 2\ntitle: Fix: unquoted\n---\n")]):
@@ -3384,6 +3389,9 @@ NEWOBS_FIXTURES = [
     ("--body with an unquoted ': ' in a value: refused naming the key, nothing created",
      "empty", "slug", GOOD_BODY.replace("date: __DATE__", "area: tooling: yaml shape\ndate: __DATE__"), 1, "",
      "area: holds an unquoted ': '", [], None),
+    ("--body with an unquoted ' #' in a free-text value: refused naming the key, nothing created",
+     "empty", "slug", GOOD_BODY.replace("date: __DATE__", "area: shelving, aisle #3 of the stockroom\ndate: __DATE__"), 1, "",
+     "area: holds an unquoted ' #', where YAML starts a comment and the value ends", [], None),
     ("--body with the same value quoted: created",
      "empty", "quoted", GOOD_BODY.replace("date: __DATE__", 'area: "tooling: yaml shape"\ndate: __DATE__'), 0,
      "/0001-quoted.md", "", ["0001-quoted.md"], "1"),
