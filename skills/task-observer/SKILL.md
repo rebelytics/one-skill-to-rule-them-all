@@ -484,7 +484,7 @@ preservation — the `reference:` field") when setting `reference:`.
 - [ ] **Confidentiality at logging time:** for `type: open-source` observations,
 the Issue/Improvement fields may reference specifics for context, but the
 Principle must be fully generalised — no client names, domains, or details
-traceable to a real project (full layers: `references/skill-authoring.md`).
+traceable to a real project (full layers, and a project that keeps its own log: `references/skill-authoring.md`).
 A secret is never quoted in any field of any entry, not even in part:
 describe its shape (length, source, which part differed) and point
 `reference:` at where the evidence lives.

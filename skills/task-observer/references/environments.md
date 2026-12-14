@@ -381,7 +381,9 @@ into several stable anchors that each look like the only one. Decide the
 scope once, at install, and pin it. **One plural case is legitimate and
 is not a shard:** logs deliberately kept apart because their observation
 bodies carry task context that does not travel, over skills that are
-nonetheless installed globally and therefore shared. Read the multi-log
+nonetheless installed globally and therefore shared; a log a project keeps
+because its details must not leave it is this case, and sessions working
+in that project write there. Read the multi-log
 block in `weekly-review.md` before consolidating anything — it defines
 that case and the aggregate review that serves it. A reader who stops at
 this paragraph consolidates a set that was meant to stay separate.

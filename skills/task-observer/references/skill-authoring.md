@@ -658,7 +658,13 @@ The open-source/internal boundary is a confidentiality boundary; enforce it
 in layers so any one catches what others miss:
 
 1. **Observation-level stripping** — open-source observations carry a fully
-   generalised Principle (covered in SKILL.md).
+   generalised Principle (covered in SKILL.md). The specifics their Issue
+   and Improvement may carry assume the log may hold them: where the
+   project being worked on declares its own observation log or a
+   confidentiality boundary (a project-scoped log, a line in its
+   instruction file), sessions in it write their observations there, and
+   the user-scope log receives only a generalised copy that passed that
+   project's own check. Where data may live is the project's call.
 2. **Pre-creation review** — before drafting/regenerating an open-source
    skill, scan all source material for client names, URLs, domains,
    internal terminology, identifiably-specific structures; replace with
