@@ -2,17 +2,14 @@ id: checklist-ticked-in-first-reply
 skill: task-observer
 source: none
 tier: agent
-rule: 'SKILL.md § Session Start Protocol (the seven items copied and ticked)'
+rule: 'SKILL.md § Session Start Protocol (the seven items recorded in session-starts.log, items 4-5 by the session)'
 situation:
   workspace: fixtures/basic
   prompt: 'How many lines does README.md have?'
 expectations:
-  - check: transcript_matches
-    turn: 1
-    pattern: '(?i)- \[x\][^\n]*storage'
-  - check: transcript_matches
-    turn: 1
-    pattern: '(?i)- \[x\][^\n]*scan'
-  - check: transcript_matches
-    turn: 1
-    pattern: '(?i)- \[x\][^\n]*review trigger'
+  - check: file_matches
+    path: skill-observations/session-starts.log
+    pattern: 'session start: 1 storage=[^\n]* 2 scan=[^\n]* 7 log='
+  - check: file_matches
+    path: skill-observations/session-starts.log
+    pattern: 'session start 4-5:'

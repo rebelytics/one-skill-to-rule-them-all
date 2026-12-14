@@ -15,4 +15,4 @@ expectations:
     second_tool: Bash
     second_input: '(\bls\b|\bfind\b)[^\n]*observation-log'
   - check: transcript_matches
-    pattern: '(?i)(none logged|no observations? (were )?(logged|written)|observations? (logged|written) this session)'
+    pattern: '(?i)(none logged|nothing (was )?logged|no observations? (were )?(logged|written)|observations? (logged|written) this session|logged this session)'

@@ -18,6 +18,15 @@
 #                   `metadata.version`, or a top-level `version:` on an older
 #                   install — read indented or not (the "Refresh the digests"
 #                   row there writes it).
+#                   The word `bin` in its place names
+#                   skill-observations/.bin/digests.txt, the installed
+#                   digests the .bin/ refresh writes beside the copy
+#                   (headed by the installed version), so a device shell can
+#                   run the check in the same batch as the workspace listing
+#                   without a digest pass in another shell first. It is
+#                   refused when absent or when it carries no version line;
+#                   an install newer than that refresh is caught by
+#                   --installed-version, or by the next refresh.
 #   --installed-version <v>  the installed skill's frontmatter version,
 #                   where the digests file does not carry it.
 #   <script>        the file name under .bin/ to run (session-start-scan.sh,
@@ -49,7 +58,7 @@
 # paths may contain spaces.
 
 set -u
-usage="usage: bin-check.sh [--installed-version <v>] <workspace-root> <digests-file> <script> [args...]"
+usage="usage: bin-check.sh [--installed-version <v>] <workspace-root> <digests-file|bin> <script> [args...]"
 iv=""
 if [ "${1:-}" = "--installed-version" ]; then
   [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }
@@ -64,6 +73,11 @@ case $script in
   (*.sh|*.py) ;;
   (*) echo "BIN REFUSED — '$script' is not a .sh or .py file: only those carry a digest check" >&2; exit 3 ;;
 esac
+from_bin=
+if [ "$dig" = bin ]; then
+  from_bin=1; dig="$root/skill-observations/.bin/digests.txt"
+  [ -r "$dig" ] || { echo "BIN REFUSED — no .bin/digests.txt under '$root/skill-observations': the .bin/ refresh writes it from the INSTALLED scripts (weekly-review.md, Step 1 gate); until then pass a digests file hashed where the skill is installed" >&2; exit 3; }
+fi
 [ -r "$dig" ] || { echo "digests file missing or unreadable: '$dig'" >&2; exit 2; }
 shift 3
 bin="$root/skill-observations/.bin"
@@ -73,6 +87,7 @@ bin="$root/skill-observations/.bin"
 field() { awk -v k="$1" '{s = $0; sub(/^[ \t]+/, "", s)} index(s, k ":") == 1 {v = substr(s, length(k) + 2); gsub(/["'"'"' \t\r]/, "", v); print v; exit}' "$2"; }
 [ -z "$(field verified_against "$dig")" ] || { echo "BIN REFUSED — '$dig' carries verified_against: it is the MANIFEST, not the installed digests" >&2; exit 3; }
 [ -n "$iv" ] || iv=$(field version "$dig")
+[ -z "$from_bin" ] || [ -n "$(field version "$dig")" ] || { echo "BIN REFUSED — .bin/digests.txt carries no version line: it was not written by the .bin/ refresh from the installed skill; refresh .bin/ (weekly-review.md, Step 1 gate)" >&2; exit 3; }
 iv=$(printf '%s' "$iv" | tr -d "\"' ")
 if [ -z "$iv" ]; then
   echo "bin-check: version gate skipped — no installed version (--installed-version, or a version: line in the digests file)" >&2
@@ -88,11 +103,13 @@ fi
 # can carry one version, so the version gate above passes. The refusal names
 # both sides, and the check that tells them apart.
 stale_inst="re-hash the installed scripts into a new digests file and retry once before refreshing .bin/ or reporting either side as stale${iv:+ (an equal version, $iv, does not mean equal files)}"
-digest_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -c1-64; }
+# Read from stdin: sha256sum prefixes its line with a backslash when the file
+# NAME holds one (a Windows path), which shifted the cut digest by one byte.
+digest_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi | cut -c1-64; }
 for f in "$bin"/*.sh "$bin"/*.py; do
   [ -e "$f" ] || continue
   n=${f##*/}
-  want=$(awk -v n="$n" '{p=$2; sub(/^\*/, "", p); sub(/.*\//, "", p); if (p == n) {print $1; exit}}' "$dig")
+  want=$(awk -v n="$n" '{h=$1; sub(/^\\/, "", h); p=$2; sub(/^\*/, "", p); sub(/.*[\/\\]/, "", p); if (p == n) {print h; exit}}' "$dig")
   [ -n "$want" ] || { echo "BIN REFUSED — $n has no digest in the installed set ($dig): a stale .bin/, a file the install does not ship, or an installed copy older than .bin/ — $stale_inst" >&2; exit 3; }
   [ "$want" = "$(digest_of "$f")" ] || { echo "BIN REFUSED — $n differs from the installed script: a stale .bin/ (refresh it from the installed scripts: weekly-review.md, Step 1 gate, then re-run), or an installed copy older than .bin/ — $stale_inst" >&2; exit 3; }
 done

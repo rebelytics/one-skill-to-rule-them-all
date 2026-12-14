@@ -50,6 +50,11 @@
 
 set -u
 
+# A child run (TASK_OBSERVER_ROLE=child, set by the launcher that started it)
+# writes nothing to the log: it reports observations in its final message.
+if [ "${TASK_OBSERVER_ROLE:-}" = child ]; then
+  echo "CHILD RUN — TASK_OBSERVER_ROLE=child: extend-observation.sh writes nothing in a child run; report the observation in your final message to the caller" >&2; exit 1
+fi
 body=; sess=; reopen=; id=; root=; sset=; npos=0
 while [ $# -gt 0 ]; do
   case $1 in
@@ -91,7 +96,9 @@ fi
 hits=
 for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do
   [ -f "$p" ] || continue
-  b=${p##*/}; pre=${b%%[!0-9]*}
+  b=${p##*/}
+  case $b in ([12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*) continue ;; esac   # a date-prefixed name is not an id
+  pre=${b%%[!0-9]*}
   [ "$((10#$pre))" -eq "$n" ] && hits="$hits${hits:+|}${p#"$d"/}"
 done
 case $hits in

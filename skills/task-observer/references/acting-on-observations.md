@@ -20,11 +20,13 @@ action is in `observation-families.md`.
 **Log-and-defer means the observation is the sole carrier of the change**,
 and applying an insight to the work in front of you is not the same act.
 Letting an open observation change what you do in THIS task is the point of
-the log, with the user's consent at the point of use: when a loaded open
-observation actually changes what you are about to do, surface it once per
-session, at a natural break (never mid-task), in one line with accept /
-opt-out — follow it in this task or not, never an offer to edit the skill —
-and append the answer to its `use_evidence:` (How to Log). An opt-out
+the log, and the user keeps the last word at the point of use: when a
+loaded open observation actually changes what you are about to do, apply
+it first — never ask before applying — then say so once per session, at
+a natural break (never mid-task), in one line naming what it changed and
+offering the opt-out (undo it in this task, or keep it), never an offer
+to edit the skill, and append the answer to its `use_evidence:` (How to
+Log). An opt-out
 records its context and never closes the entry, since a rejection in one
 context can be right in another; an unattended run appends `used` without
 asking; an entry with no evidence line 30 days after its `date:` is offered

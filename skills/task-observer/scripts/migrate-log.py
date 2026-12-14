@@ -38,6 +38,8 @@ import re
 import sys
 from datetime import date
 
+sys.dont_write_bytecode = True   # a check run against a staged copy never writes into it
+
 # --- labels lifted into frontmatter; everything else stays in the body ------
 META_LABELS = {
     "Status": "status_raw",
@@ -435,12 +437,17 @@ def render(rec):
     return render_header(rec) + "\n\n" + rec["body"] + "\n"
 
 
+DATED_NAME_RE = re.compile(r"^[12]\d{3}-[01]\d-[0-3]\d-")
+
+
 def id_floor_from(paths):
     hi = 0
     for p in paths:
         for root, _, files in os.walk(p):
             for f in files:
                 mm = re.match(r"^(\d+)-", f)
+                if mm and DATED_NAME_RE.match(f):   # YYYY-MM-DD-…: a date, not an id
+                    mm = None
                 if mm:
                     hi = max(hi, int(mm.group(1)))
                     continue

@@ -3,7 +3,7 @@
 # log, as one command.
 #
 # Usage:
-#   bash scripts/session-start-scan.sh [--brief] [--entries-to <file>] [workspace-root]
+#   bash scripts/session-start-scan.sh [--brief] [--check] [--entries-to <file>] [workspace-root]
 #   (options first: an argument after the root is refused, exit 2)
 #
 #   [workspace-root]  the pinned absolute workspace path — the directory that
@@ -22,6 +22,16 @@
 #                     the finding lines, the counts line, one line per entry
 #                     and the end line, nothing else; every file the full
 #                     scan writes is still written.
+#   --check           the read-only form, for a check in the middle of a
+#                     session (did a hand edit still parse?): the same parse,
+#                     findings, counts and entries, and NOTHING written — no
+#                     line appended to checkpoints.log or session-starts.log,
+#                     last-scan-headers.txt and last-scan-findings.txt left
+#                     as the session's start scan wrote them. A run that is
+#                     not a session start records nothing that says it is
+#                     one. Combines with --brief.
+#                     TASK_OBSERVER_ROLE=child in the environment (a launcher
+#                     sets it for a run it starts) implies it.
 #   --entries-to <file>
 #                     write the per-entry listing to <file>
 #                     instead of stdout, for a channel that caps the output
@@ -121,11 +131,15 @@
 # not to cut the output was broken while it was in context: the barrier is
 # the output's shape, not the reader. None of it replaces reading the output
 # whole, which the end line says.
-# Appends one line to skill-observations/checkpoints.log:
+# Except with --check, appends one line to skill-observations/checkpoints.log:
 #   YYYY-MM-DD HH:MM [<cwd's last segment>] session-start scan: files=N parsed=N principles=N
 # and one to skill-observations/session-starts.log (also printed), the
 # checklist items it can measure:
-#   YYYY-MM-DD HH:MM [<label>] session start: 1 storage=… 2 scan=… 3 review=… 6 staged=… 7 log=…
+#   YYYY-MM-DD HH:MM [<label>] session start: 1 storage=… 2 scan=… 3 review=… 6 staged=… 7 log=… 4 stamp=…
+# (4 stamp=: the activation block's stamp against the template's, where
+# TASK_OBSERVER_ACTIVATION_FILE or skill-observations/activation-file.txt
+# names the instruction file — a differing or missing stamp is also a DUE
+# line — else `not compared`, and step 4 compares by hand)
 #
 # Exit status:
 #   0  the scan ran (NOTE lines are findings, not failures)
@@ -161,12 +175,13 @@
 
 set -u
 
-VERSION="3.14.0"   # equal to the skill's frontmatter metadata.version; the end line names it
+VERSION="3.15.0"   # equal to the skill's frontmatter metadata.version; the end line names it
 
 entries=   # --entries-to target; empty = the entries print to stdout
 skill_dir= # --skill-dir: the installed skill directory; empty = the one this script sits in
 pairing=   # --pairing: the first day of the 4-5 pairing report; empty = run the scan
 brief=     # --brief: print only the findings, the counts, the entries and the end line
+check=     # --check: read-only, no file written (a re-run inside a running session)
 while [ $# -gt 0 ]; do
   case $1 in
     (--entries-to) [ $# -ge 2 ] || { echo "--entries-to needs a file path" >&2; exit 2; }; entries="$2"; shift 2 ;;
@@ -176,11 +191,14 @@ while [ $# -gt 0 ]; do
     (--pairing) [ $# -ge 2 ] || { echo "--pairing needs a date (YYYY-MM-DD) or all" >&2; exit 2; }; pairing="$2"; shift 2 ;;
     (--pairing=*) pairing="${1#--pairing=}"; shift ;;
     (--brief) brief=1; shift ;;
+    (--check) check=1; shift ;;
     (--) shift; break ;;
-    (-*) echo "unknown option '$1' (the options are --brief, --entries-to <file>, --skill-dir <dir> and --pairing <date|all>)" >&2; exit 2 ;;
+    (-*) echo "unknown option '$1' (the options are --brief, --check, --entries-to <file>, --skill-dir <dir> and --pairing <date|all>)" >&2; exit 2 ;;
     (*) break ;;
   esac
 done
+# A child run (TASK_OBSERVER_ROLE=child, set by its launcher) is read-only.
+[ "${TASK_OBSERVER_ROLE:-}" = child ] && check=1
 root="${1:-${TASK_OBSERVER_WORKSPACE:-}}"
 # Nothing may follow the root: the loop above stops at it, so an option
 # written after it was never parsed — a trailing --entries-to silently fell
@@ -218,17 +236,17 @@ d="$root/skill-observations/observation-log"
 # names the resolution so the pin gets fixed.
 resolved=
 case ${root%/} in
-  (*/skill-observations)
+  (*[/\\]skill-observations)
     if [ ! -d "$d" ] && [ -d "${root%/}/observation-log" ]; then
-      root="${root%/}"; root="${root%/skill-observations}"; d="$root/skill-observations/observation-log"
+      root="${root%/}"; root="${root%[/\\]skill-observations}"; d="$root/skill-observations/observation-log"
       resolved="NOTE: root resolved: $root (argument named skill-observations/) — the workspace root is the directory that contains skill-observations/; fix the pin"
     fi ;;
 esac
 if [ ! -d "$d" ]; then
   r="${root%/}"
   case $r in
-    (*/skill-observations/observation-log) why="that is the log itself — pass '${r%/skill-observations/observation-log}', the directory that contains skill-observations/" ;;
-    (*/skill-observations) why="that is skill-observations/ itself — pass '${r%/skill-observations}', the directory that contains it" ;;
+    (*[/\\]skill-observations[/\\]observation-log) why="that is the log itself — pass '${r%[/\\]skill-observations[/\\]observation-log}', the directory that contains skill-observations/" ;;
+    (*[/\\]skill-observations) why="that is skill-observations/ itself — pass '${r%[/\\]skill-observations}', the directory that contains it" ;;
     (*) if [ ! -d "$root" ]; then why="the root does not exist — check the pinned path"
         elif [ -e "$root/skill-observations/log.md" ]; then why="a pre-3.0 log.md and no directory — run the migration (references/migration.md) first"
         elif [ ! -d "$root/skill-observations" ]; then why="no skill-observations/ — a first run: run the Workspace creation command (references/observation-log.md) first, or pass the workspace root"
@@ -278,13 +296,17 @@ fi
 # --- the tools: a missing command is a broken scan, never an empty log -------
 # On a runner without the usual commands every count came back empty and the
 # trace line was appended anyway. The halt line goes to the sidecar too.
+# Every file this run writes is named once here: --check points the
+# sidecar and the headers file at /dev/null and skips both appends below.
+sidecar="$root/skill-observations/last-scan-findings.txt"
+[ -n "$check" ] && sidecar=/dev/null
 miss=
 for t in find awk sed wc tr date sort grep head tail cut dirname tee; do
   command -v "$t" >/dev/null 2>&1 || miss="$miss $t"
 done
 if [ -n "$miss" ]; then
   printf 'SCAN TOOLS MISSING —%s not on PATH; nothing scanned, no checkpoint line written\n' "$miss"
-  printf 'SCAN TOOLS MISSING —%s not on PATH\n' "$miss" > "$root/skill-observations/last-scan-findings.txt" 2>/dev/null
+  printf 'SCAN TOOLS MISSING —%s not on PATH\n' "$miss" > "$sidecar" 2>/dev/null
   exit 1
 fi
 
@@ -320,7 +342,7 @@ n=$(find "$root/skill-observations/observation-log" -maxdepth 1 -name '[0-9]*.md
 # printing loop.
 parsed=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR==1 {sub(/^\357\273\277/, ""); fm=/^---[[:space:]]*$/; if (!fm) nextfile; next} fm && /^---[[:space:]]*$/ {print FILENAME; nextfile}' {} + | wc -l | tr -d ' ')
 bad=; case $n in (""|*[!0-9]*) bad=1 ;; esac; case $parsed in (""|*[!0-9]*) bad=1 ;; esac
-if [ -n "$bad" ]; then echo "SCAN COMMAND BROKEN — the counts did not read as numbers (files='$n' parsed='$parsed')" | tee "$root/skill-observations/last-scan-findings.txt"; exit 1; fi
+if [ -n "$bad" ]; then echo "SCAN COMMAND BROKEN — the counts did not read as numbers (files='$n' parsed='$parsed')" | tee "$sidecar"; exit 1; fi
 
 # --- suspect: headers that look like invalid YAML by shape (a floor) ----------
 # The awk program `sus` is assembled from the named parts below, then run
@@ -415,7 +437,6 @@ pr=absent; [ -f "$p" ] && pr=$(awk "$pa"' a && /^### / {n++} END {print (h ? n+0
 # sidecar file, and counts it (fx) for the end-of-scan line. Every finding
 # goes through it, so the three copies cannot differ.
 fx=0; findings=
-sidecar="$root/skill-observations/last-scan-findings.txt"
 finding() { printf '%s\n' "$1"; findings="$findings$1"$'\n'; fx=$((fx + 1)); }
 [ -n "$resolved" ] && finding "$resolved"
 [ "$pr" = unparsed ] && finding "NOTE: the principles file has no '## Active Principles' heading — 'could not parse', not 'no principles'; read it directly"
@@ -450,7 +471,7 @@ elif [ -n "$mk_off" ]; then
   else
     finding "DUE: starter-set reconciliation — offer unanswered in $mo_k session(s) (marker offered: v$mo_v $mo_k); offer once, in a review or a session opened for skill work, never in another task's reply; a session that gets no answer rewrites the marker as 'offered: v${ship:-$mo_v} $((mo_k + 1))' (references/starter-principles.md, Reconciliation)"
   fi
-elif [ -z "$ship" ] && [ -z "$skill_dir" ] && case $(dirname "$0") in (*/skill-observations/.bin) true ;; (*) false ;; esac; then
+elif [ -z "$ship" ] && [ -z "$skill_dir" ] && case $(dirname "$0") in (*[/\\]skill-observations[/\\].bin) true ;; (*) false ;; esac; then
   # From .bin/ the install is out of reach (a device shell sees only the
   # workspace), so --skill-dir is no remedy there: the refresh's copy is.
   finding "NOTE: shipped starter set not found at $sp — the marker cannot be compared with it; this copy runs from skill-observations/.bin/, where --skill-dir cannot reach the install: refresh .bin/, which copies the installed references/starter-principles.md to skill-observations/references/ (references/weekly-review.md, Step 1 gate)"
@@ -480,6 +501,39 @@ if [ -e "$mk" ] && [ -n "$ck_k" ] && [ "$((10#$ck_k))" -gt 0 ] && [ -f "$p" ] &&
   p_imp=$(awk "$pa"' a && /imported from starter set/ {n++} END {print n+0}' "$p")
   [ "$p_imp" -eq 0 ] && finding "DUE: starter-set import lost — checkpoints.log records 'starter set ${ck_si#* starter set }' but the Active Principles in cross-cutting-principles.md hold no entry imported from the starter set; redo the import from the entry numbers on that line, or re-offer the reconciliation (references/starter-principles.md, How to import)"
 fi
+# Activation block stamp (Session Start step 4): both values sit in files,
+# so the scan compares them instead of leaving it to each session. The
+# instruction file holding the block is named by TASK_OBSERVER_ACTIVATION_FILE,
+# else by the first line of skill-observations/activation-file.txt; the
+# template is references/environments.md of the installed skill. Either
+# side unknown or unreadable: stamp=not compared, and step 4 compares by
+# hand. The result rides in the session-start record as `4 stamp=`.
+read_stamp() {  # the X.Y.Z of the first activation-block stamp line in $1
+  awk '/task-observer activation block/ && /template of v/ { s = $0; sub(/.*template of v/, "", s); sub(/\).*/, "", s); sub(/\r$/, "", s); print s; exit }' "$1" 2>/dev/null
+}
+af="${TASK_OBSERVER_ACTIVATION_FILE:-}"
+[ -n "$af" ] || { [ -r "$root/skill-observations/activation-file.txt" ] && af=$(awk 'NR == 1 { sub(/^\357\273\277/, ""); sub(/\r$/, ""); print; exit }' "$root/skill-observations/activation-file.txt"); }
+tp="${skill_dir:-$(dirname "$0")/..}/references/environments.md"
+tv=; [ -r "$tp" ] && tv=$(read_stamp "$tp")
+stamp="not compared (no activation file named)"
+if [ -n "$af" ]; then
+  if [ ! -r "$af" ]; then
+    stamp="not compared (activation file unreadable: $af)"
+  elif [ -z "$tv" ]; then
+    stamp="not compared (template stamp not readable at $tp)"
+  else
+    bv=$(read_stamp "$af")
+    if [ -z "$bv" ]; then
+      stamp="block unstamped, template v$tv"
+      finding "DUE: activation block in $af carries no stamp line, template v$tv — report it in one line with the paragraphs it lacks and offer the current block (SKILL.md Session Start step 4; references/environments.md, \"The activation block\")"
+    elif [ "$bv" = "$tv" ]; then
+      stamp="block v$bv = template v$tv"
+    else
+      stamp="block v$bv, template v$tv"
+      finding "DUE: activation block stamp v$bv differs from template v$tv in $af — report it in one line with how it differs and offer the current block, the configuration lines kept (SKILL.md Session Start step 4; references/environments.md, \"The activation block\")"
+    fi
+  fi
+fi
 
 # --- the guard: files present and nothing parsed is a broken command ----------
 # The sidecar takes the guard line too: a stale finding file from the previous
@@ -504,12 +558,14 @@ cf=$( { find "$d" -maxdepth 1 -name '*.md' \( -name '*.sync-conflict-*' -o -name
 # with no date: reading YYYY-MM-DD (missing, empty, or a damaged line):
 # every count and the review trigger read it, and a missing one parses.
 hd=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR==1 {sub(/^\357\273\277/, ""); fm=/^---[[:space:]]*$/; ti=0; idv="none"; f=FILENAME; sub(/.*\//, "", f); pre=substr(f, 1, match(f, /[^0-9]/) - 1); if (!fm) nextfile; next}
-  fm && /^---[[:space:]]*$/ {if (ti) print "U " f; if (idv !~ /^0*[1-9][0-9]*$/ || idv + 0 != pre + 0) print "I " f " " idv; if (df != FILENAME) print "D " f "\tnone"; else if (dv !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) print "D " f "\t" (dv == "" ? "empty" : substr(dv, 1, 40)); nextfile}
+  fm && /^---[[:space:]]*$/ {if (ti) print "U " f; if (f ~ /^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-/) print "T " f; else if (idv !~ /^0*[1-9][0-9]*$/ || idv + 0 != pre + 0) print "I " f " " idv; if (df != FILENAME) print "D " f "\tnone"; else if (dv !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) print "D " f "\t" (dv == "" ? "empty" : substr(dv, 1, 40)); nextfile}
   fm && /^date:/ {df=FILENAME; dv=$0; sub(/^date:[[:space:]]*/, "", dv); sub(/[[:space:]]+#.*$/, "", dv); gsub(/["\047\r]/, "", dv); sub(/[[:space:]]+$/, "", dv)}
   fm && /^title:/ {v=$0; sub(/^title:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v); ti=(v == "" || v == "\"\"" || v == "\047\047")}
   fm && /^id:/ {idv=$2; gsub(/["\047\r]/, "", idv)}' {} +)
 unfilled=$(printf '%s\n' "$hd" | sed -n 's/^U //p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$unfilled" ] && finding "UNFILLED — a header with an empty title: the helper's skeleton, a write in progress or abandoned; it holds its id, so fill it or decline it, never reuse or delete: $unfilled"
+dated=$(printf '%s\n' "$hd" | sed -n 's/^T //p' | LC_ALL=C sort | tr '\n' ' ')
+[ -n "$dated" ] && finding "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id: the helpers leave it out of the id derivation and the duplicate check; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with new-observation.sh --body <the moved file>, then delete the moved copy: $dated"
 idmis=$(printf '%s\n' "$hd" | sed -n 's/^I \(.*\) \(.*\)$/\1 (id: \2)/p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$idmis" ] && finding "NOTE: id: does not read as the filename prefix — another entry's id retyped, or a body written into the wrong file; fix the field, never the filename, after reading the body: $idmis"
 datemis=$(printf '%s\n' "$hd" | sed -n 's/^D //p' | LC_ALL=C sort | awk -F '\t' '{s = s (NR > 1 ? " " : "") $1 " (date: " $2 ")"} END {print s}')
@@ -538,7 +594,7 @@ if [ -d "$d/archive" ] && command -v cmp >/dev/null 2>&1; then
 fi
 [ "$nres" -gt 0 ] && finding "RESURRECTED — $nres active file(s) byte-identical to their archive/ copy, a sync or mirror restoring archived entries: $(printf '%s' "$res" | sed 's|^/||; s|/$||; s|/|, |g'); remove the active copy, never renumber, and record the sync client (references/environments.md, \"Stable is not the same as always available\")"
 dups=$( { find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/||' | LC_ALL=C awk -v skip="$res" 'index(skip, "/" $0 "/") == 0'; [ -d "$d/archive" ] && find "$d/archive" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/\([^/]*\)$|archive/\1|'; } \
-  | LC_ALL=C sort | LC_ALL=C awk '{f=$0; sub(/^archive\//, "", f); n=substr(f, 1, match(f, /[^0-9]/) - 1) + 0; c[n]++; if (n in l) l[n]=l[n] ", " $0; else l[n]=$0} END {for (n in c) if (c[n] > 1) printf "%04d: %s\n", n, l[n]}' | LC_ALL=C sort)
+  | LC_ALL=C sort | LC_ALL=C awk '{f=$0; sub(/^archive\//, "", f); if (f ~ /^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-/) next; n=substr(f, 1, match(f, /[^0-9]/) - 1) + 0; c[n]++; if (n in l) l[n]=l[n] ", " $0; else l[n]=$0} END {for (n in c) if (c[n] > 1) printf "%04d: %s\n", n, l[n]}' | LC_ALL=C sort)
 if [ -n "$dups" ]; then
   # a here-string, not a pipe: `finding` must update fx and findings in THIS shell
   while IFS= read -r line; do [ -n "$line" ] && finding "DUPLICATE ID — $line — two writes share one id; re-id the uncited file (else the later one) in the next review and never cite the number bare"; done <<< "$dups"
@@ -709,7 +765,7 @@ gap=$( [ -f "$ck" ] && LC_ALL=C awk -v today="$(date +%F)" '
 [ -n "$gap" ] && finding "GAP: the previous session-start scan ran ${gap% *}, ${gap#* } days ago. If work happened in between, the skill was not activated in those sessions: check the activation instruction (references/environments.md, \"Verify activation in a NEW session\")"
 
 # --- the trace: one line per session, with date, time and source -------------
-printf '%s [%s] session-start scan: files=%s parsed=%s principles=%s\n' "$(date '+%F %H:%M')" "${PWD##*/}" "$n" "$parsed" "$pr" \
+[ -n "$check" ] || printf '%s [%s] session-start scan: files=%s parsed=%s principles=%s\n' "$(date '+%F %H:%M')" "${PWD##*/}" "$n" "$parsed" "$pr" \
   >> "$root/skill-observations/checkpoints.log"
 
 # --- the session-start record: the checklist items this scan can measure ----
@@ -724,10 +780,14 @@ rv=$(sed '1!d' "$root/skill-observations/last-review-date.txt" 2>/dev/null | tr 
 rs=$(sed '1!d' "$root/skill-observations/review-started.txt" 2>/dev/null | tr -d '\r' | cut -c 1-40); rs=${rs:-absent}
 if [ -f "$su/PENDING.md" ]; then sg="manifest $(grep -c . "$su/PENDING.md" | tr -d ' ') lines, $su_n dirs"
 elif [ -d "$su" ]; then sg="no manifest, $su_n dirs"; else sg="none"; fi
-rec=$(printf '%s [%s] session start: 1 storage=%s 2 scan=files %s parsed %s 3 review=last %s, marker %s 6 staged=%s 7 log=%s entries; 4-5 appended by the session' \
-  "$(date '+%F %H:%M')" "${PWD##*/}" "${miss:+missing: $miss}" "$n" "$parsed" "$rv" "$rs" "$sg" "$n")
+rec=$(printf '%s [%s] session start: 1 storage=%s 2 scan=files %s parsed %s 3 review=last %s, marker %s 6 staged=%s 7 log=%s entries 4 stamp=%s; 4-5 appended by the session' \
+  "$(date '+%F %H:%M')" "${PWD##*/}" "${miss:+missing: $miss}" "$n" "$parsed" "$rv" "$rs" "$sg" "$n" "$stamp")
 rec=${rec/1 storage= /1 storage=ok }
-printf '%s\n' "$rec" >> "$root/skill-observations/session-starts.log"
+if [ -n "$check" ]; then
+  rec="session start: not recorded (--check: a re-run inside a running session writes nothing)"
+else
+  printf '%s\n' "$rec" >> "$root/skill-observations/session-starts.log"
+fi
 [ -n "$brief" ] || printf '%s\n' "$rec"
 
 # --- content: printed with the headers below ---------------------------------
@@ -742,6 +802,7 @@ printf '%s\n' "$rec" >> "$root/skill-observations/session-starts.log"
 # headers file. With --entries-to, the listing goes to that file: a failed
 # redirect skips the print and surfaces as the content print's exit status.
 headers="$root/skill-observations/last-scan-headers.txt"
+[ -n "$check" ] && headers=/dev/null
 print_headers() {
   ( export LC_ALL=C; [ "$n" -eq 0 ] || { cd "$d" && awk 'FNR==1 && NR>1 && fm {print "---"}
     FNR==1 && FILENAME ~ /\.sync-conflict-|conflicted copy/ {fm=0; nextfile}
@@ -768,6 +829,7 @@ print_entries() {
     END {if (fm) print "--- " prev " (header not closed)"; printf "%s", pk}' [0-9]*.md; } )
 }
 hd_note="$headers"
+[ -n "$check" ] && hd_note="the session's last-scan-headers.txt (not rewritten: --check)"
 print_headers > "$headers" 2>/dev/null || hd_note="$headers (write failed)"
 if [ -n "$entries" ]; then
   print_entries > "$entries"; rc=$?
@@ -908,6 +970,7 @@ done <<< "$found"
 # and 6 read them, and a view cut by `tail` would otherwise lose both.
 sc="$sidecar"
 printf '%s' "$findings" > "$sidecar" 2>/dev/null || sc="$sidecar (write failed)"
+[ -n "$check" ] && { sc="no file (--check)"; ent="$ent; --check: nothing written — no checkpoint or session-start line, headers and sidecar left as the start scan wrote them"; }
 # --brief prints each finding once, above the entries: the repeat is left out
 # with the other lines a re-run does not need, and the end line says so.
 rep="repeated just above this line and written to"

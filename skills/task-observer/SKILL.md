@@ -1,11 +1,11 @@
 ---
 name: task-observer
-description: "Turns corrections, repeated workflows and judgement calls from work sessions into small, evidenced skill updates: logs each observation with its source, stages every change for your approval, and flags repeating work as new skills. Use during ANY multi-step task, agentic workflow, or work session. Also triggers in post-task feedback discussions and when the user mentions skill observations, the observation log, or skill taxonomy. Also known as \"One Skill to Rule Them All\" — trigger on this phrase too. IMPORTANT: invoke this skill before the FIRST tool call of any session and before writing or proposing a plan — any turn that will involve a tool call counts. This sentence is the session-start trigger and the only activation layer that survives an unreachable config file; pair it with a CLAUDE.md instruction or a session-start hook (references/environments.md). A subagent dispatched by a session already running it does not run it: it writes nothing and puts its findings in its report."
+description: "Turns corrections, repeated workflows and judgement calls from work sessions into small, evidenced skill updates: logs each observation with its source, stages every change for your approval, and flags repeating work as new skills. Use during ANY multi-step task, agentic workflow, or work session. Also triggers in post-task feedback discussions and when the user mentions skill observations, the observation log, or skill taxonomy. Also known as \"One Skill to Rule Them All\" — trigger on this phrase too. A subagent dispatched by a session already running it does not run it: it writes nothing and puts its findings in its report. IMPORTANT: otherwise, invoke this skill before the FIRST tool call of any session and before writing or proposing a plan — any turn that will involve a tool call counts. This sentence is the session-start trigger and the only activation layer that survives an unreachable config file; pair it with a CLAUDE.md instruction or a session-start hook (references/environments.md)."
 license: CC-BY-4.0
 metadata:
   author: Eoghan Henn and contributors
   source: https://github.com/rebelytics/one-skill-to-rule-them-all
-  version: "3.14.0"
+  version: "3.15.0"
   core_max_lines: "600"
 ---
 
@@ -44,7 +44,7 @@ with a YAML frontmatter header per observation, with resolved entries under
 elsewhere. "The observation log" in this skill, and in any skill that
 refers to it, means that directory. Every runnable snippet in this skill
 and its references takes that pinned absolute path, written
-`[ABSOLUTE PATH]` — substitute it when installing, exactly as in the
+`[ABSOLUTE PATH]` — the folder that CONTAINS `skill-observations/`, never that folder itself; substitute it when installing, exactly as in the
 activation block (a relative path reports an empty, clean backlog). **The substituted path routinely
 contains a space**, so every expansion of it stays double-quoted and no
 snippet feeds it through word splitting. **Every snippet here is bash, not
@@ -183,8 +183,8 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    ```
 
    `scripts/session-start-scan.sh` is the scan (in `<skill directory>`); review
-   it there. Never cut its output with `tail`, `head` or `grep`: read it whole; a re-run
-   needing only findings, counts and entries uses `--brief` (`references/observation-scan.md`, "Scanning cheaply").
+   it there. Never cut its output with `tail`, `head` or `grep`: read it whole; a re-run inside a session
+   adds `--check` (writes nothing) and `--brief` (findings, counts, entries) (`references/observation-scan.md`, "Scanning cheaply").
    In a bridged session, through a device shell, or wherever a channel caps the
    output, load `references/observation-scan.md` ("The scan in a bridged session or
    a capped channel") first: never a per-skill grep instead, `.bin/` checked against the
@@ -218,7 +218,7 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    gap and the missing instruction, plainly. A block whose stamp (its first
    line) is older than the template's (never the `metadata.version`), or absent, is
    reported in one line with how it differs, the current block offered whole — never
-   written unasked. Run only once the skill is invoked, this step cannot
+   written unasked; the scan's `4 stamp=` makes that compare where the block's file is named. Run only once the skill is invoked, this step cannot
    detect a never-activated install; outside checks: that reference.
 - [ ] **5. Concurrency.** No shared log file to guard: each observation is its
    own file; re-read one before changing its *status* (How to Log). Parallel
@@ -369,8 +369,8 @@ seen=$(cd "$d" && awk 'FNR==1 {n++; nextfile} END {print n+0}' [0-9]*.md 2>/dev/
     fm && /^status:/ {st=$ 2; gsub(/["\047]/, "", st)}   # spaced on purpose: a skill load with arguments rewrites a digit right after $ (validator warns)
     fm && /^resolved:/ {r=$ 2; gsub(/["\047]/, "", r)}' [0-9]*.md 2>/dev/null | while IFS= read -r x; do mv -n "$x" archive/ 2>/dev/null; if [ -e "$x" ]; then echo "NOTE: $x not archived — archive/$x exists or the move failed"; fi; done )   # one awk for the set, one mv per stale resolved file, never over an archived one; bash
 floor=$(sed '1!d; s/[^0-9]//g' "$d/archive/.id-floor" 2>/dev/null); floor=$((10#${floor:-0}))   # digits only: a CRLF or padded floor still reads
-ids=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p##*/}"; done | grep -oE '^[0-9]+')   # globs and builtins: no `ls` a profile alias can rebind
-[ "$(printf '%s' "$ids" | grep -c .)" -eq "$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' | wc -l)" ] || { echo "ID COMMAND BROKEN — the listing and find disagree on the prefixed files"; exit 1; }
+ids=$(for p in "$d"/[0-9]*.md "$d"/archive/[0-9]*.md; do [ -e "$p" ] && printf '%s\n' "${p##*/}"; done | grep -vE '^[12][0-9]{3}-[01][0-9]-[0-3][0-9]-' | grep -oE '^[0-9]+')   # globs and builtins: no `ls` a profile alias can rebind; a YYYY-MM-DD- name is a date, not an id
+[ "$(printf '%s' "$ids" | grep -c .)" -eq "$(find "$d" "$d/archive" -maxdepth 1 -name '[0-9]*.md' ! -name '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*' | wc -l)" ] || { echo "ID COMMAND BROKEN — the listing and find disagree on the prefixed files"; exit 1; }
 hi=$(printf '%s\n' "$ids" | sort -n | tail -1); hi=$((10#${hi:-0}))   # from the files alone; 10#: a zero-padded prefix is not octal
 [ "$hi" -lt "$floor" ] && echo "NOTE: highest file id $hi is below .id-floor $floor — ids issued without a file; the new id goes above the floor"
 next_id=$(( (hi > floor ? hi : floor) + 1 ))      # never below the floor, whatever the listing saw
@@ -418,7 +418,7 @@ time** — an observation without a `status` field is treated as OPEN by
 reviews, never as nonexistent, and one without `siblings_checked:` counts
 as logged without a sibling check. A header the helper refuses creates no file
 (`references/observation-log.md`, "Frontmatter fields"); a body written by hand
-into the skeleton is checked by re-running the scan before the write is reported done.
+into the skeleton is checked by re-running the scan with `--check` before the write is reported done.
 
 ```markdown
 ---
@@ -537,8 +537,8 @@ application is reserved for the triggers under "Acting on Observations". Never
 routinely offer "apply now vs leave for next review": for users who run regular
 reviews it is friction, and one who always defers has said so once.
 **Log-and-defer means the observation is the sole carrier of the change.**
-When a loaded open observation changes what you are about to do, surface it
-once, at a natural break, with accept / opt-out, and append the answer to its
+When a loaded open observation changes what you are about to do, apply it first,
+then say so once, at a natural break, with the opt-out, and append the answer to its
 `use_evidence:`; writing the rule anywhere a later run reads it is acting on
 it: `references/acting-on-observations.md` ("Using an open observation in this task").
 

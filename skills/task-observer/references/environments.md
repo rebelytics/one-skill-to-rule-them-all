@@ -156,15 +156,17 @@ skill that never loads cannot announce that it was relevant.
 ### The activation block
 
 ```text
-(task-observer activation block — template of v3.13.0)
+(task-observer activation block — template of v3.15.0)
 Before the first tool call of any session, the first turn after a
 compaction included, and before writing or proposing a plan, invoke the
 task-observer skill AND run its Session Start Protocol: loading alone
 activates nothing, and a harness note not to re-execute earlier skills does
 not cover this protocol. The first call is one batch: an `ls` of the
-workspace path below, the skill load and its per-skill lookup. A host that
-requires its plan call first puts it in that batch, the protocol as its
-first item, revised after the scan. Every turn with a tool call counts,
+workspace path below, the skill load and its per-skill lookup,
+  bash "<skill directory>/scripts/skill-load.sh" "[ABSOLUTE PATH]" task-observer
+with both paths filled in at install. A host that requires its plan call
+first puts it in that batch, the protocol as its first item, revised after
+the scan. Every turn with a tool call counts,
 however simple it looks. Report a step you did not run in one line before
 the answer when the user can act on it; every skipped step is recorded in
 skill-observations/session-starts.log for the user. If the skill does not
@@ -181,16 +183,21 @@ incident, each with why it is not an observation), never from memory. The
 reply names what was logged, or that nothing was, in one line; details are
 in that file. It catches a skill that never ran.
 
-The task-observer workspace for this project is:
+The task-observer workspace for this project (the folder that CONTAINS
+skill-observations/, not skill-observations/ itself) is:
   [ABSOLUTE PATH]
 Every path the skill uses derives from that root, never from the working
-directory. A subagent dispatched by a session that runs this protocol does
-not run it and does not write to the log; it reports its findings to its
-caller.
+directory. A subagent dispatched by a session that runs this protocol, or
+a run whose environment sets TASK_OBSERVER_ROLE=child, does not run it and
+does not write to the log; it reports its findings to its caller. Another
+agent tool that reads this file only as a fallback for its own rules
+skips this block.
 ```
 
 **The block carries only what has to act before the skill is loaded:**
-the trigger, the first batch's content, the per-task backstop, the
+the trigger, the first batch's content — the lookup as a literal command,
+because the script's path is unknown to a session until the skill has
+loaded, and a rule that needs that path is broken by every first batch — the per-task backstop, the
 workspace pin and the subagent rule. Its ceiling is in `references/ceilings.txt`. Everything else is read
 from the skill once it has loaded, at the moment it applies: the
 per-skill lookup at each skill load (`observation-scan.md`, "The
@@ -252,6 +259,19 @@ configuration lines beside it kept; the file is never rewritten unasked. On ever
 copy of the skill and upgrade them together, then diff each installed
 block against this template; a block copied without its stamp line is read
 as unstamped.
+
+**Name the block's file once, and the scan compares the stamps.** The
+comparison is between two values that both sit in files, so the scan
+makes it: write the absolute path of the instruction file holding the
+block as the one line of `skill-observations/activation-file.txt` when
+the block is installed (or set `TASK_OBSERVER_ACTIVATION_FILE` where the
+environment is the user's own). The scan then reads the first stamp line
+there and in this file, records `4 stamp=block vA = template vA` in the
+session-start record, and prints a `DUE:` line when the block's stamp
+is older or missing; step 4 copies that result. With no file named the
+record reads `4 stamp=not compared` and step 4 compares by hand: after an
+unattended update, a check each session makes by reading is made by some
+and assumed by the rest.
 
 **Before writing a user-scope block, list its non-interactive consumers.**
 A block in a user-level instruction file reaches every run that file
@@ -1381,6 +1401,9 @@ that stops it reading Claude Code files (for OpenCode,
 `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` skips every `CLAUDE.md` and
 `OPENCODE_DISABLE_CLAUDE_CODE=1` also skips `.claude` skills). When the
 block is installed, check which other tools on the machine read that file.
+The block's last sentence tells such a tool's model to skip it, a third
+guard for the case where neither switch was set; it is a sentence a model
+must prefer, so the two switches stay the remedy.
 
 ### Two harness behaviours that block the protocol rather than break it
 
@@ -1615,50 +1638,16 @@ computer, a cloud container), and confirms it through a route that does
 not pass through the sandbox that made it: a device tool, or a listing the
 user runs.
 
-**Resolving from the far side on a packaged Windows host — only with the
-user's explicit go-ahead.** `explorer.exe` starts what it opens outside the
-package, so a script started through it runs on the user's side of the
-sandbox. That is a deliberate step outside the agent's own execution
-context: tell the user what the script does and that it runs outside the
-app, and run it only once they have said yes in that session — never as a
-silent fallback. The recipe: write a pure-ASCII `.cmd` under
-`%USERPROFILE%` (not under `AppData` or `%TEMP%`), start it through
-Explorer, wait for a completion file, and read the output. A **vantage
-marker** written under `%APPDATA%` from inside exists only inside the
-package, so the result counts only if its first line is exactly
-`vantage-marker-visible: False`; `True` means the vantage is unproven,
-never a pass. The **completion file** keeps the read from racing the
-script. The script travels as `-EncodedCommand`, which the execution
-policy does not govern (it governs script files) — say so when asking,
-since the user may have set that policy on purpose; the `.cmd` expands
-`%USERPROFILE%` at run time, so it stays ASCII on a non-ASCII profile
-path; `$ProgressPreference = 'SilentlyContinue'` keeps a CLIXML progress
-block out of the output. Replace the last two probe lines with whatever
-the hand-off needs resolved.
-
-```powershell
-$id = [guid]::NewGuid().ToString('N').Substring(0,8)
-$dir = Join-Path $env:USERPROFILE 'farside'
-New-Item -ItemType Directory -Force $dir | Out-Null
-$marker = Join-Path $env:APPDATA "farside-marker-$id"
-Set-Content -LiteralPath $marker -Value x
-$markerLit = $marker -replace "'", "''"   # a profile path may hold an apostrophe
-$out = Join-Path $dir "out-$id.txt"
-$script = @"
-`$ProgressPreference = 'SilentlyContinue'
-"vantage-marker-visible: " + (Test-Path -LiteralPath '$markerLit')
-"policy: " + (Get-ExecutionPolicy)
-"npm: " + ((Get-Command npm.cmd -ErrorAction SilentlyContinue).Source)
-"@
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-$cmd = Join-Path $dir "run-$id.cmd"
-Set-Content -Path $cmd -Encoding Ascii -Value "@echo off`r`npowershell.exe -NoProfile -NonInteractive -EncodedCommand $enc > `"%USERPROFILE%\farside\out-$id.txt`" 2>&1`r`necho done> `"%USERPROFILE%\farside\out-$id.txt.done`""
-Start-Process explorer.exe $cmd
-$deadline = (Get-Date).AddSeconds(60)
-while (-not (Test-Path "$out.done") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-if (Test-Path "$out.done") { Get-Content $out; Remove-Item $cmd, $out, "$out.done" } else { 'UNVERIFIED: far-side run did not finish in 60 s (files left in %USERPROFILE%\farside)' }
-Remove-Item -LiteralPath $marker
-```
+**Resolving from the far side on a packaged Windows host — the user runs
+the check.** A check that has to run on the user's side of the package
+boundary is a command the user runs in their own terminal — not the app's
+terminal panel, which inherits the package — with the output pasted back:
+hand over the one-liners the hand-off needs resolved (`Get-ExecutionPolicy`,
+`(Get-Command npm.cmd).Source`, `Test-Path <path>`) and read the answer.
+The agent does not start a process outside the app's sandbox to read the
+result from there: a route around a protection the user set — the package
+boundary, the execution policy — weakens it beyond what the check needs,
+and the user's own terminal answers the same question.
 
 ### Windows hosts: what reaches the shell and the file
 
@@ -1759,7 +1748,18 @@ is newer than the MANIFEST's `verified_against:`, or the MANIFEST lacks the
 line, so the install that outdates the copy fails closed; a digests file
 without that version line takes `--installed-version <v>` before `"<root>"`,
 and with neither the version gate is skipped with a note. The check runs at session start, before the
-first `.bin/` script — the scan included — never at the next review. A
+first `.bin/` script — the scan included — never at the next review.
+**The refresh leaves the installed digests on the device.** Every `.bin/`
+refresh also writes `.bin/digests.txt` — the installed version line and
+the installed scripts' digests, hashed where the skill is installed, never
+from `.bin/` — and `bin` in place of the digests file names it, so the
+check and the per-skill lookup ride in the first batch beside the
+workspace listing with no digest pass in another shell first:
+`bash "<root>/skill-observations/.bin/bin-check.sh" "<root>" bin skill-load.sh "<root>" <skill>`.
+Those digests are the install's at the refresh: an install made since is
+caught by `--installed-version <v>` once the session knows the installed
+version, and a scan end line whose version differs from the loaded
+skill's means the refresh is due. A
 refusal has two readings: `.bin/` is stale, or the install this session
 sees is. A long-lived or resumed session can hold a snapshot of the install
 taken before `.bin/` was refreshed from a newer build of the same version,
@@ -1774,7 +1774,8 @@ the installed scripts in the same batch, with the starter set beside it at
 `skill-observations/references/` (`weekly-review.md`, Step 1 gate, names the
 refresh), then run the scan. Where `.bin/` is absent or cannot be
 refreshed, look for another copy in the workspace — a
-staged copy under `skill-updates/*/task-observer/scripts/` — and compare its
+staged copy of `task-observer` under `skill-updates/`, found at any depth
+(`find "<root>/skill-updates" -name task-observer -type d -prune`) — and compare its
 digest (`md5sum` or `sha256sum`, run on both sides) with the installed
 scripts BEFORE running it, and run it only on a match: a staged copy can
 be an unreleased version that nothing refreshes on install. With no
@@ -1812,9 +1813,9 @@ per resolved file where the host offers a move tool; where it offers none,
 leave resolved files for a session with a shell — a copy beside the
 original is what the scan reports as RESURRECTED. Record the missing shell
 once per session as one `checkpoints.log` line (for example
-`<date> <time> [<label>] no device shell — file-tool write path`) and never
-announce it in chat, unless a step the user asked for cannot be done
-without one. The shell can fail alone while the other device tools work:
+`<date> <time> [<label>] no device shell — file-tool write path`); the
+reply mentions it when a step the user asked for needs a shell, and
+otherwise that line is the record the user reads. The shell can fail alone while the other device tools work:
 a shell call that fails (an `echo ok` included) while a listing of the
 workspace succeeds is this case, not a lost bridge. Where the file tools
 are stage and commit rather than read and edit, the scan runs read-only on
@@ -2057,7 +2058,14 @@ it, so no `loaded` line); its open entries shape the brief. A controller
 that dispatches a specialist outside its own harness puts one line in
 the task context — `task-observer: the controller observes; report
 observations in your handoff` — because the specialist cannot see its
-caller.
+caller. A controller that starts another agent tool through a script
+also sets `TASK_OBSERVER_ROLE=child` in that launcher's environment: a
+role line is a sentence the child must prefer over the activation block
+in its own instruction file, and which wins varies from run to run,
+while the variable is enforced by the helpers — `skill-load.sh` runs as
+with `--query-only` and says so, the scan runs as with `--check`, and
+`new-observation.sh`, `extend-observation.sh`, `add-evidence.sh` and
+`set-fields.sh` refuse with `CHILD RUN` and write nothing.
 
 **A run that cannot write, or cannot get an approval answered, skips the
 write steps and reports back instead.** Three shapes: a child run with
@@ -2161,7 +2169,7 @@ This skill consists of `SKILL.md`, the reference files it lists
 `starter-principles.md`) and `scripts/bin-check.sh`, `scripts/diff-staged.sh`,
 `scripts/migrate-log.py`, `scripts/new-observation.sh`, `scripts/session-start-scan.sh`,
 `scripts/set-fields.sh`, `scripts/extend-observation.sh`, `scripts/add-evidence.sh`, `scripts/stage-patch.sh`,
-`scripts/skill-load.sh` and `scripts/validate-skill-bundle.py`. If any is
+`scripts/skill-load.sh`, `scripts/readback-issue.py` and `scripts/validate-skill-bundle.py`. If any is
 missing, SKILL.md "Reference files" applies (the rule lives there because
 this file can be the missing one). `references/ceilings.txt` travels with
 them: it holds the per-file line ceilings the validator reads.

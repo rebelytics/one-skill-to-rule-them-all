@@ -36,8 +36,10 @@ carries a rule under their own wording is covered, and only the uncovered
 entries are offered. Bump the version line whenever entries are added or
 materially changed, or existing installs never see the change.
 
-**The offer is one line, made once:** "the bundle ships N starter
-principles; M are not covered by your file — want to see them?" On yes,
+**The offer is one line, made once, and says what the set is:** "the
+bundle ships N starter principles — general rules for writing and
+editing skills, read only when a skill is created or regenerated; M are
+not covered by your file — want to see them?" On yes,
 show only the uncovered ones and let the adopter pick. **A
 recommendation that names an entry as evidence is a citation:** read
 the cited bodies in full first, never titles, and say which artefact
@@ -53,7 +55,13 @@ start empty — and, after an import, only once the read-back below
 finds it, so the offer never repeats until the set changes. The
 marker is one line holding only that version as a bare integer (`4`),
 with no prefix and no note beside it: the step 2 scan reports any
-other text instead of comparing it. A reply
+other text instead of comparing it. **A delegated answer
+("decide yourself", "load them if we need them") defaults to start
+empty:** import nothing, write the marker, record the delegation in
+`checkpoints.log` (`<date> <time> starter set v<N> reconciled: 0
+imported (delegated: started empty)`), and say in one line that the set stays available on
+request. The default is the option that adds nothing unexamined, so a
+delegation never becomes a silent seed. A reply
 that does not address the offer is not a choice, and neither is a session
 that had the offer due and no moment to ask it. **Record the wait, not
 only the answer.** Such a session writes the marker as one line,
@@ -93,8 +101,10 @@ already on disk:
   largely a record of corrections nobody logged.
 
 **Offer first, read on yes — the offer stays one line.** On a fresh
-install the line is: "the bundle ships N starter principles — want me to
-read this project's history and propose the ones it supports?" Nothing
+install the line is: "the bundle ships N starter principles — general
+rules for writing and editing skills, read only when a skill is created
+or regenerated — want me to read this project's history and propose the
+ones it supports?" Nothing
 is read before the adopter answers, as with SKILL.md step 7's backfill
 offer. On yes, do the reading in one batched pass, then offer the
 evidence-grounded subset and say which artefact motivated each entry you

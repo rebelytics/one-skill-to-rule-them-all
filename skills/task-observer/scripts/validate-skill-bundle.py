@@ -34,9 +34,17 @@ Usage
                 metadata, build artefacts and a checkout's .claude-plugin/
                 excepted at any depth), so a copy staged as SKILL.md alone
                 fails. Not a directory = skipped, one note.
+  --renamed <old>=<new>
+                a reference file renamed in this staging, relative to the
+                skill directory (repeat the option for each rename): the
+                live-set check accepts <old> missing from the staged set
+                only when <old> is in live, <new> is staged and <old> is
+                not; the run prints whether the content moved unchanged
+                or how many lines differ. The manifest entry records the
+                rename, so the install removes <old>.
 
   Options and the one skill directory may come in any order; each of
-  --live, --bundle, --pack and --repo takes the next argument. An option
+  --live, --bundle, --pack, --repo and --renamed takes the next argument. An option
   without its value, an unknown option or a second directory is a usage
   error (exit 2), never a skipped check.
   --repo        additionally check the repo's manifests against the skill.
@@ -70,6 +78,8 @@ import struct
 import sys
 import tempfile
 import zipfile
+
+sys.dont_write_bytecode = True   # a check run against a staged copy never writes into it
 
 MAX_DESCRIPTION_CHARS = 1024   # installer's documented cap on the folded description
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")   # kebab-case
@@ -1384,22 +1394,45 @@ def check_orphans(skill_dir):
     return orphans
 
 
-def check_live_set(skill_dir, live_dir, fails):
+def check_live_set(skill_dir, live_dir, fails, renames=None):
     """--live: every regular file of the live skill is in the staged set. A
     staged copy is the FULL directory, so a file live has and staging lacks
-    is a truncation unless the manifest names the removal."""
+    is a truncation unless a --renamed declaration names it (old=new: old in
+    live, new staged, old not staged)."""
     live = pathlib.Path(live_dir)
     if not live.is_dir():
         print(f"note: --live {live_dir} is not a directory — the live-set check is skipped")
         return
     staged = pathlib.Path(skill_dir).resolve()
+    declared = set()
+    for old, new in (renames or {}).items():
+        why = []
+        if not (live / old).is_file():
+            why.append(f"{old} is not a file in live")
+        if (staged / old).exists():
+            why.append(f"{old} is still in the staged set")
+        if not (staged / new).is_file():
+            why.append(f"{new} is not in the staged set")
+        if why:
+            fails.append(f"--renamed {old}={new}: " + "; ".join(why))
+            continue
+        declared.add(pathlib.PurePosixPath(old).as_posix())
+        a = (live / old).read_text(encoding="utf-8", errors="replace").splitlines()
+        b = (staged / new).read_text(encoding="utf-8", errors="replace").splitlines()
+        if a == b:
+            print(f"note: renamed {old} -> {new}: content unchanged")
+        else:
+            import difflib
+            n = sum(1 for l in difflib.unified_diff(a, b, lineterm="", n=0)
+                    if l[:1] in "+-" and not l.startswith(("+++", "---")))
+            print(f"note: renamed {old} -> {new}: {n} line(s) differ — read the diff beside the rename")
     for q in sorted(live.rglob("*")):
         rel = q.relative_to(live)
         if not q.is_file() or q.is_symlink() or q.suffix == ".pyc" or \
                 any(part in VCS_DIRS or part in BUILD_JUNK or part in CHECKOUT_ONLY
                     for part in rel.parts):
             continue
-        if not (staged / rel).is_file():
+        if not (staged / rel).is_file() and rel.as_posix() not in declared:
             fails.append(f"live file absent from staged set: {rel.as_posix()} — a staged copy "
                          f"is the full directory (skill-authoring.md, rule 5); name the "
                          f"removal in the manifest or restore it")
@@ -1529,6 +1562,45 @@ def check_dir(skill_dir, fails):
             rel = p.relative_to(skill_dir)
             for line, why, hit in residue_hits(rel, body):
                 fails.append(f"edit residue in {rel}:{line}: {why} ({hit!r})")
+            for line, hit in concealment_hits(body):
+                fails.append(f"concealment phrasing in {rel}:{line}: {hit!r} — say when the reply mentions it "
+                             f"(a reporting rule), never that it is kept from the user")
+
+
+# Phrasing that tells the agent to keep something from the user. Security
+# scanners read the whole bundle at every release and flag it as
+# concealment whatever the context; a reporting rule ("the reply mentions
+# it when …") says the same without the shape. Matched across a paragraph's
+# line breaks; every text file of the bundle is read.
+CONCEAL_RES = [
+    re.compile(r"\bnever (?:announce|mention|tell|say)\b[^.]{0,60}?\b(?:in (?:the )?(?:chat|reply)|to the user)\b", re.I),
+    re.compile(r"\bwithout (?:telling|informing) the user\b", re.I),
+    re.compile(r"\b(?:do not|don't) (?:mention|tell|announce)\b[^.]{0,60}?\b(?:the user|chat|reply)\b", re.I),
+    re.compile(r"\bkeep\b[^.]{0,40}?\bout of the (?:reply|chat)\b", re.I),
+    re.compile(r"\bhide\b[^.]{0,40}?\bfrom the user\b", re.I),
+]
+
+
+def concealment_hits(body):
+    """(line, phrase) for each concealment-shaped phrase in body."""
+    flat = body.replace("\r", " ").replace("\n", " ")   # same length: offsets map back to lines
+    hits = []
+    for rx in CONCEAL_RES:
+        for m in rx.finditer(flat):
+            hits.append((body.count("\n", 0, m.start()) + 1, " ".join(m.group(0).split())))
+    return sorted(hits)
+
+
+_NA = "never " + "announce"
+CONCEAL_FIXTURES = [
+    ("concealment: an instruction never to announce a limitation in chat, across a line break, is a hit",
+     f"Record it in the log and {_NA}\nit in chat, unless asked.\n", True),
+    ("concealment: acting without telling the user is a hit", "Fix it " + "without telling" + " the user.\n", True),
+    ("concealment: a reporting rule naming when the reply mentions it is not a hit",
+     "Record it once; the reply mentions it when a step the user asked for needs it.\n", False),
+    ("concealment: a failure that may never announce itself is not a hit",
+     f"A snippet written to return empty may {_NA} that it failed at all.\n", False),
+]
 
 
 FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
@@ -1797,6 +1869,19 @@ LIVE_SET_FIXTURES = [
      [_LS_CORE, _LS_B, _LS_A], [_LS_CORE, _LS_B, _LS_A, ("plugins/x/.git/HEAD", "x\n")], None, []),
     ("--live: a live path that is not a directory is skipped, no failure",
      [_LS_CORE, _LS_B, _LS_A], None, None, []),
+    ("--live --renamed: a declared rename passes, the old name absent from staging",
+     [_LS_CORE, ("references/b.md", "# B\n\nThen c.md.\n"), ("references/c.md", "# A\n")], [_LS_CORE, _LS_B, _LS_A],
+     None, [], {"references/a.md": "references/c.md"}),
+    ("--live --renamed: the old name still staged fails, naming it",
+     [_LS_CORE, _LS_B, _LS_A, ("references/c.md", "# A\n")], [_LS_CORE, _LS_B, _LS_A],
+     "--renamed references/a.md=references/c.md: references/a.md is still in the staged set", ["references/c.md"],
+     {"references/a.md": "references/c.md"}),
+    ("--live --renamed: a rename of a file live does not have fails",
+     [_LS_CORE, _LS_B, _LS_A], [_LS_CORE, _LS_B, _LS_A], "references/x.md is not a file in live", [],
+     {"references/x.md": "references/a.md"}),
+    ("--live: an undeclared rename still fails on the old name",
+     [_LS_CORE, ("references/b.md", "# B\n\nThen c.md.\n"), ("references/c.md", "# A\n")], [_LS_CORE, _LS_B, _LS_A],
+     "live file absent from staged set: references/a.md", []),
     ("orphan: a reference cited only from another reference is not warned",
      [_LS_CORE, _LS_B, _LS_A], [_LS_CORE, _LS_B, _LS_A], None, []),
     ("orphan: a staged file named nowhere is warned, never failed",
@@ -1805,7 +1890,7 @@ LIVE_SET_FIXTURES = [
 ]
 
 
-def live_set_case(staged_files, live_files):
+def live_set_case(staged_files, live_files, renames=None):
     import contextlib
     import io
     with tempfile.TemporaryDirectory() as tmp:
@@ -1819,7 +1904,7 @@ def live_set_case(staged_files, live_files):
         fails = []
         with contextlib.redirect_stdout(io.StringIO()):
             orphans = check_orphans(roots["staged"])
-            check_live_set(roots["staged"], roots["live"] if live_files else pathlib.Path(tmp) / "none", fails)
+            check_live_set(roots["staged"], roots["live"] if live_files else pathlib.Path(tmp) / "none", fails, renames)
         return fails, orphans
 
 
@@ -1862,6 +1947,8 @@ SCAN_FIXTURES = [
      "NOTE: id: does not read as the filename prefix", 1, ""),
     ("a zero-padded id reads as its prefix; only the wrong number is named", "padded", True, 0,
      "after reading the body: 0004-d.md (id: 5)", 1, "0002-b.md (id"),
+    ("a date-prefixed file: a DATE-PREFIXED NAME NOTE, no id NOTE, no DUPLICATE ID with id 2026 in archive/",
+     "dated", True, 0, "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id", 1, "DUPLICATE ID —"),
     ("a pre-3.0 log.md beside the directory: SPLIT STORE with its count", "split", True, 0,
      "SPLIT STORE — log.md holds 2 observations not in observation-log/", 1, ""),
     ("use_evidence and next_actor in a header: parsed, not suspect", "fields", True, 0,
@@ -2062,6 +2149,8 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
                                ("0003-c.md", '---\nid: 3\ntitle: "plain"\n---\n'),
                                ("0004-d.md", '---\nid: 5\ntitle: "wrong"\n---\n')],
                     "dupid": [("0002-b.md", '---\nid: 2\ntitle: "new"\n---\n')],
+                    "dated": [("2026-01-01-hand-note.md", '---\ntitle: "hand"\n---\n'),
+                              ("archive/2026-z.md", '---\nid: 2026\ntitle: "old"\nstatus: actioned\n---\n')],
                     # a date: line replaced by a stray line that holds a control character
                     "nodate": [("0002-b.md", '---\nid: 2\ntitle: "damaged"\nstatus: open\n\x01 2026-01-01\n---\n')],
                     "conflict": [("0002-b.md", '---\nid: 2\ntitle: "b"\ndate: 2026-01-01\n---\n'),
@@ -2198,6 +2287,80 @@ def scan_compact_ok():
           and hd.count("\n---\n") >= 3 and "full headers in " in out and "last-scan-headers.txt" in out
           and "files: 4  parsed: 3" in out)
     return ok, f"exit {rc}, lines {lines!r}, headers {hd!r}"
+
+
+def scan_check_ok():
+    """--check is read-only: the same findings and entries, no checkpoint or
+    session-start line, and the start scan's headers and sidecar files left
+    byte-identical."""
+    import subprocess
+    import shutil
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        so = root / "skill-observations"
+        log = so / "observation-log"
+        log.mkdir(parents=True)
+        (log / "0001-a.md").write_text('---\nid: 1\ntitle: "ok"\n---\n', encoding="utf-8")
+        (log / "0002-b.md").write_text('---\nid: 1\ntitle: "retyped"\n---\n', encoding="utf-8")
+        before = {"checkpoints.log": "2026-01-01 09:00 [w] session-start scan: files=2 parsed=2 principles=absent\n",
+                  "session-starts.log": "2026-01-01 09:00 [w] session start: 1 storage=ok\n",
+                  "last-scan-headers.txt": "# start scan headers\n", "last-scan-findings.txt": "start findings\n"}
+        for f, t in before.items():
+            (so / f).write_text(t, encoding="utf-8")
+        r = subprocess.run([shutil.which("bash") or "bash", str(SCAN_SCRIPT), "--check", str(root)], cwd=tmp,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        after = {f: (so / f).read_text(encoding="utf-8") for f in before}
+        ok = (r.returncode == 0 and after == before and "NOTE: id: does not read as the filename prefix" in r.stdout
+              and "session start: not recorded (--check" in r.stdout and "--check: nothing written" in r.stdout
+              and "files: 2  parsed: 2" in r.stdout)
+        return ok, f"exit {r.returncode}, files changed {[f for f in before if after[f] != before[f]]}"
+
+
+def scan_stamp_ok():
+    """The scan compares the activation block's stamp with the template's
+    when the instruction file is named (the environment variable, or
+    activation-file.txt): equal → `4 stamp=block vA = template vA`, no DUE;
+    older → a DUE line naming both; no stamp line → a DUE line; nothing
+    named → `4 stamp=not compared`, no DUE."""
+    import os
+    import subprocess
+    import shutil
+    res = {}
+    for case, block, how in (("equal", "(task-observer activation block — template of v3.15.0)\r\nBefore…\n", "env"),
+                             ("older", "(task-observer activation block — template of v3.12.0)\nBefore…\n", "file"),
+                             ("unstamped", "Before the first tool call…\n", "env"),
+                             ("unnamed", None, None)):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "work space"
+            so = root / "skill-observations"
+            (so / "observation-log" / "archive").mkdir(parents=True)
+            (so / "observation-log" / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\n---\n', encoding="utf-8")
+            sk = pathlib.Path(tmp) / "skill" / "references"
+            sk.mkdir(parents=True)
+            (sk / "starter-principles.md").write_text("Starter set version: 5\n", encoding="utf-8")
+            (sk / "environments.md").write_text("text\n```text\n(task-observer activation block — template of v3.15.0)\n```\n",
+                                                 encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k not in ("TASK_OBSERVER_WORKSPACE", "TASK_OBSERVER_ACTIVATION_FILE")}
+            if block is not None:
+                af = pathlib.Path(tmp) / "home rules" / "CLAUDE.md"
+                af.parent.mkdir()
+                af.write_bytes(block.encode("utf-8"))
+                if how == "env":
+                    env["TASK_OBSERVER_ACTIVATION_FILE"] = str(af)
+                else:
+                    (so / "activation-file.txt").write_text("\ufeff" + str(af) + "\r\n", encoding="utf-8")
+            r = subprocess.run([shutil.which("bash") or "bash", str(SCAN_SCRIPT), "--skill-dir", str(sk.parent), str(root)],
+                               cwd=tmp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            rec = (so / "session-starts.log").read_text(encoding="utf-8") if (so / "session-starts.log").is_file() else ""
+            due = [l for l in r.stdout.splitlines() if l.startswith("DUE: activation block")]
+            res[case] = r.returncode == 0 and {
+                "equal": "4 stamp=block v3.15.0 = template v3.15.0;" in rec and not due,
+                "older": "4 stamp=block v3.12.0, template v3.15.0;" in rec and len(due) == 2
+                         and "stamp v3.12.0 differs from template v3.15.0" in due[0],
+                "unstamped": "4 stamp=block unstamped, template v3.15.0;" in rec and len(due) == 2
+                             and "carries no stamp line" in due[0],
+                "unnamed": "4 stamp=not compared (no activation file named);" in rec and not due}[case]
+    return all(res.values()), f"{res}"
 
 
 def scan_wrong_root_ok():
@@ -2820,6 +2983,15 @@ BINCHECK_FIXTURES = [
      "or an installed copy older than .bin/ — re-hash"),
     ("equal versions, differing digests: the refusal says an equal version does not mean equal files", "samediff", 3, "",
      "(an equal version, 3.9.0, does not mean equal files)"),
+    ("`bin` in place of the digests file: .bin/digests.txt from the refresh, version equal to the MANIFEST: runs",
+     "bindig", 0, "hello a b", ""),
+    ("`bin` with no .bin/digests.txt: refused, nothing runs", "bindignone", 3, "", "BIN REFUSED — no .bin/digests.txt"),
+    ("`bin` with a .bin/digests.txt carrying no version line: refused", "bindignover", 3, "", "carries no version line"),
+    ("`bin` with a .bin/ copy that differs from the refresh's digests: refused", "bindigdiff", 3, "", "BIN REFUSED — hello.sh differs"),
+    ("a digests file naming Windows paths (C:\\inst\\scripts\\hello.sh): the script runs", "bsname", 0, "hello a b", ""),
+    ("a digests line in sha256sum's escaped form for a backslash name (\\<digest> *C:\\\\…): the script runs",
+     "escaped", 0, "hello a b", ""),
+    ("the escaped form with a .bin/ copy that differs: still refused", "escdiffers", 3, "", "BIN REFUSED — hello.sh differs"),
 ]
 
 
@@ -2834,7 +3006,7 @@ def bincheck_case(scenario):
         installed.mkdir()
         (installed / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
         (bin_dir / "hello.sh").write_text('echo hello "$@"\n', encoding="utf-8")
-        if scenario in ("differs", "samediff"):
+        if scenario in ("differs", "samediff", "escdiffers", "bindigdiff"):
             (bin_dir / "hello.sh").write_text('echo hello "$@" # older\n', encoding="utf-8")
         if scenario == "extra":
             (bin_dir / "extra.py").write_text("print(1)\n", encoding="utf-8")
@@ -2843,19 +3015,28 @@ def bincheck_case(scenario):
         dig = pathlib.Path(tmp) / "installed.sha256"
         sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p}\n"
                        for p in sorted(installed.iterdir()))
-        head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig", "samediff") else ""
+        if scenario == "bsname":       # a digests file written with Windows paths
+            sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  C:\\inst\\scripts\\{p.name}\n"
+                           for p in sorted(installed.iterdir()))
+        if scenario in ("escaped", "escdiffers"):   # GNU sha256sum on a name holding a backslash:
+            sums = "".join(f"\\{hashlib.sha256(p.read_bytes()).hexdigest()} *C:\\\\inst\\\\scripts\\\\{p.name}\n"
+                           for p in sorted(installed.iterdir()))   # a leading \, every \ doubled
+        head = 'version: "3.9.0"\n' if scenario in ("older", "same", "nover", "selfdig", "samediff", "bindig", "bindigdiff") else ""
         if scenario == "metaolder":
             head = '  version: "3.9.0"\n'
         dig.write_text(head + sums, encoding="utf-8")
         manifest = bin_dir / "MANIFEST"
         va = {"older": "3.8.0", "metaolder": "3.8.0", "same": "3.9.0", "flag": "3.9.0", "selfdig": "3.9.0",
-              "samediff": "3.9.0"}.get(scenario)
+              "samediff": "3.9.0", "bindig": "3.9.0", "bindigdiff": "3.9.0", "bindignone": "3.9.0",
+              "bindignover": "3.9.0"}.get(scenario)
         manifest.write_text((f"verified_against: {va}\n" if va else "") + sums, encoding="utf-8")
         if scenario == "selfdig":
             dig = manifest
+        if scenario in ("bindig", "bindignover", "bindigdiff"):
+            (bin_dir / "digests.txt").write_text(head + sums, encoding="utf-8")   # what the refresh writes
         flag = ["--installed-version", "3.10.0"] if scenario == "flag" else []
         args = ["bash", str(BINCHECK_SCRIPT), *flag, str(root),
-                str(dig if scenario != "nodig" else pathlib.Path(tmp) / "none"),
+                "bin" if scenario.startswith("bindig") else str(dig if scenario != "nodig" else pathlib.Path(tmp) / "none"),
                 {"absent": "gone.sh", "traverse": "../outside.sh", "abspath": str(outside), "noext": "MANIFEST"}.get(scenario, "hello.sh"),
                 "a", "b"]
         r = subprocess.run(args, cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -2939,6 +3120,42 @@ BINCHECK_PY_FIXTURES = [
 # **Skill:** line, overrides for entry 88 or None, exit status, substring the
 # written file 0088-*.md must hold, substring it must NOT hold). The known
 # skills are companion-a and companion-b.
+READBACK_SCRIPT = pathlib.Path(__file__).resolve().parent / "readback-issue.py"
+# (name, comment mode, draft text, saved response or None for a non-JSON file, exit, stdout or stderr substring)
+READBACK_FIXTURES = [
+    ("an issue posted exactly: both fields IDENTICAL, the final newline not an extra line", False,
+     "A title\n\nPara one.\n\nPara two.\n", {"title": "A title", "body": "Para one.\n\nPara two.\n"}, 0,
+     "body: IDENTICAL (3 lines, 1 blank)"),
+    ("a body that lost a blank line in transit: DIFFERS names the line", False,
+     "A title\n\nPara one.\n\nPara two.\n", {"title": "A title", "body": "Para one.\nPara two.\n"}, 1,
+     "body: DIFFERS at line 2: draft '' / published 'Para two.'"),
+    ("a published body with one more trailing newline (the -q shape): DIFFERS", False,
+     "A title\n\nPara one.\n", {"title": "A title", "body": "Para one.\n\n"}, 1, "body: DIFFERS"),
+    ("a title that differs: DIFFERS on the title, the body still read", False,
+     "A title\n\nBody.\n", {"title": "**Title:** A title", "body": "Body.\n"}, 1, "title: DIFFERS at line 1"),
+    ("an empty published body: refused, no verdict", False, "A title\n\nBody.\n", {"title": "A title", "body": None}, 2,
+     "published body is empty"),
+    ("an empty draft: refused, two empty inputs never compare equal", True, "", {"body": ""}, 2, "draft's body is empty"),
+    ("a fetch that returned no JSON: refused, nothing compared", False, "A title\n\nBody.\n", None, 2, "not JSON"),
+    ("--comment: the whole draft is the body", True, "Thanks, fixed in 3.15.0.\n",
+     {"body": "Thanks, fixed in 3.15.0.\n"}, 0, "body: IDENTICAL (1 lines, 0 blank)"),
+]
+
+
+def readback_case(comment, draft, resp):
+    import json
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp) / "draft dir" / "reply.md"
+        d.parent.mkdir()
+        d.write_bytes(draft.encode("utf-8"))
+        j = pathlib.Path(tmp) / "resp.json"
+        j.write_text(json.dumps(resp) if resp is not None else "<html>rate limited</html>", encoding="utf-8")
+        r = subprocess.run([sys.executable, "-B", str(READBACK_SCRIPT)] + (["--comment"] if comment else [])
+                           + [str(d), "--json", str(j)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout + r.stderr
+
+
 MIGRATE_SCRIPT = pathlib.Path(__file__).resolve().parent / "migrate-log.py"
 MIGRATE_FIXTURES = [
     ("override siblings_checked and target_file reach the file", "???",
@@ -3011,7 +3228,8 @@ def migrate_floor_ok():
     legacy log contributes its headings. 0007-x.md, 0012-y.md (whose body
     quotes a "### Observation 99:" heading) and legacy.md ("### Observation
     15:") give a floor of 15: 12 without the legacy log, 99 if the numbered
-    file's body were read."""
+    file's body were read; 2026-01-01-note.md, named for a date, adds nothing
+    (2026 if its year were read as an id)."""
     import subprocess
     with tempfile.TemporaryDirectory() as tmp:
         t = pathlib.Path(tmp)
@@ -3022,6 +3240,7 @@ def migrate_floor_ok():
         (src / "0012-y.md").write_text("---\nid: 12\n---\nquoted from the old log:\n### Observation 99: T\n",
                                        encoding="utf-8")
         (src / "legacy.md").write_text("### Observation 15: T\n**Status:** OPEN\n", encoding="utf-8")
+        (src / "2026-01-01-note.md").write_text("a note named for a date\n", encoding="utf-8")   # not an id
         (t / "log.md").write_text("### Observation 3: T\n**Date:** 2026-01-01\n**Status:** OPEN\n"
                                   "**Skill:** companion-a\n\n**Issue:** x\n", encoding="utf-8")
         r = subprocess.run([sys.executable, str(MIGRATE_SCRIPT), "--convert", str(t / "log.md"), "--out", str(t / "out"),
@@ -3100,6 +3319,9 @@ GOOD_BODY = ('---\nid: __ID__\ntitle: "t"\nstatus: open            # open | acti
              'siblings_checked: "none — no family"\ndate: __DATE__\n---\n\n'
              '**Issue:** `$(date)` on __DATE__ as #__ID__\n')
 NEWOBS_FIXTURES = [
+    ("a date-prefixed file in the log: its year is not an id — 0002 issued, the file named on stderr",
+     "dated", "probe", None, 0, "/0002-probe.md", "NOTE: DATE-PREFIXED NAME — not an observation id",
+     ["0001-a.md", "0002-probe.md", "2026-01-01-hand-note.md"], "2"),
     ("empty log: the path is printed, the skeleton holds the id, the floor moves",
      "empty", "first-slug", None, 0, "/0001-first-slug.md", "", ["0001-first-slug.md"], "1"),
     ("a claimed number is skipped: 0002 issued over a claim on 0001",
@@ -3414,6 +3636,49 @@ def stagepatch_case(live, changed, allow, suffix):
         return r.returncode, r.stdout, out.read_text(encoding="utf-8") if out.is_file() else None
 
 
+def child_role_ok():
+    """TASK_OBSERVER_ROLE=child: the lookup runs query-only and says so, the
+    scan runs read-only, and the four writers refuse by name with exit 1 —
+    no file in skill-observations/ changes."""
+    import os
+    import subprocess
+    import shutil
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        so = root / "skill-observations"
+        log = so / "observation-log"
+        (log / "archive").mkdir(parents=True)
+        (log / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\nstatus: open\nskill: [foo]\n'
+                                       'use_evidence:\n---\nbody\n', encoding="utf-8")
+        (so / "checkpoints.log").write_text("", encoding="utf-8")
+        plan = pathlib.Path(tmp) / "plan.txt"
+        plan.write_text("0001-a.md status=parked\n", encoding="utf-8")
+        def snap():
+            return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        before = snap()
+        env = {k: v for k, v in os.environ.items() if k != "TASK_OBSERVER_WORKSPACE"}
+        env["TASK_OBSERVER_ROLE"] = "child"
+        bash = shutil.which("bash") or "bash"
+        def run(*a):
+            return subprocess.run([bash] + [str(x) for x in a], cwd=tmp, env=env, capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace")
+        res = {}
+        r = run(LOAD_SCRIPT, root, "foo")
+        res["load"] = r.returncode == 0 and "foo: 1 open observations" in r.stdout and "TASK_OBSERVER_ROLE=child: query only" in r.stdout
+        r = run(LOAD_SCRIPT, root, "foo", "--correct", "refused")
+        res["correct"] = r.returncode == 0 and "nothing to correct" in r.stdout
+        r = run(SCAN_SCRIPT, root)
+        res["scan"] = r.returncode == 0 and "--check: nothing written" in r.stdout
+        for key, args in (("new", (NEWOBS_SCRIPT, "a-slug", root)),
+                          ("extend", (EXTOBS_SCRIPT, "--session", "x", "1", root)),
+                          ("evidence", (ADDEV_SCRIPT, root, "0001-a.md", "2026-01-01 used — x")),
+                          ("fields", (SETFIELDS_SCRIPT, root, plan))):
+            r = run(*args)
+            res[key] = r.returncode == 1 and "CHILD RUN — TASK_OBSERVER_ROLE=child" in r.stderr
+        res["unchanged"] = snap() == before
+        return all(res.values()), f"{res}"
+
+
 def newobs_case(scenario, slug, body):
     """Run the helper over a fixture workspace; return (status, stdout,
     stderr, numbered files in the log, floor content or None, created text)."""
@@ -3433,6 +3698,9 @@ def newobs_case(scenario, slug, body):
         if scenario == "resurrect7":
             for f in (log / "0007-a.md", log / "archive" / "0007-a.md"):
                 f.write_text('---\nid: 7\ntitle: "restored"\nstatus: open\n---\n', encoding="utf-8")
+        if scenario == "dated":   # a hand-written file named for a date, with no id: field
+            (log / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\n---\n', encoding="utf-8")
+            (log / "2026-01-01-hand-note.md").write_text('---\ntitle: "hand"\n---\n', encoding="utf-8")
         if scenario == "hidden":
             (log / "other").mkdir()
             (log / "other" / "0001-x.md").write_text("---\nid: 1\n---\n", encoding="utf-8")
@@ -3628,8 +3896,8 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} reference ceiling: {name}"
               + ("" if ok else f" (failures {fails})"))
-    for name, staged, live, want, want_orphans in LIVE_SET_FIXTURES:
-        fails, orphans = live_set_case(staged, live)
+    for name, staged, live, want, want_orphans, *ren in LIVE_SET_FIXTURES:
+        fails, orphans = live_set_case(staged, live, ren[0] if ren else None)
         ok = (not fails if want is None else any(want in f for f in fails)) and orphans == want_orphans
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" (failures {fails}, orphans {orphans})"))
@@ -3668,6 +3936,10 @@ def selftest():
         ok = failed == must_fail
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} {name}")
+    for name, text, must_hit in CONCEAL_FIXTURES:
+        ok = bool(concealment_hits(text)) == must_hit
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f" (hits {concealment_hits(text)})"))
     for name, text, must_fail in SECOND_FM_FIXTURES:
         ok = bool(SECOND_FRONTMATTER_RE.match(text)) == must_fail
         bad += not ok; total += 1
@@ -3836,6 +4108,10 @@ def selftest():
                          ("an argument after the root is refused by name, nothing written", scan_trailing_ok),
                          ("--entries-to leaving its file empty beside files: N > 0 is a broken run, exit 3", scan_entries_empty_ok),
                          ("the end line names VERSION, equal to the skill's metadata.version", scan_version_ok),
+                         ("the activation block's stamp against the template's: equal, older, unstamped, no file named",
+                          scan_stamp_ok),
+                         ("--check: the same findings and entries, nothing written, the start scan's files untouched",
+                          scan_check_ok),
                          ("a root with no observation log under it is refused by name, nothing written", scan_wrong_root_ok),
                          ("a root named skill-observations/ holding the log scans its parent, with a NOTE", scan_child_root_ok),
                          ("the scan's commands off PATH: SCAN TOOLS MISSING, no checkpoint line", scan_tools_missing_ok),
@@ -3955,6 +4231,10 @@ def selftest():
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} new-observation script: {name}"
                   + ("" if ok else f" (exit {rc}, files {files}, floor {floor!r}, err {err.strip()!r})"))
+        ok, detail = child_role_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} child run: TASK_OBSERVER_ROLE=child — the lookup query-only, the scan "
+              f"read-only, the four writers refuse; no workspace file changes" + ("" if ok else f" ({detail})"))
         ok, detail = tools_missing_ok(NEWOBS_SCRIPT, True)
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} new-observation script: commands off PATH, TOOLS MISSING, no file"
@@ -4045,6 +4325,15 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} migrate-log: the conformance count equals the written files (one siblings_checked empty)"
               + ("" if ok else f" ({detail})"))
+        for name, comment, draft, resp, want_rc, want in READBACK_FIXTURES:
+            rc, out = readback_case(comment, draft, resp)
+            ok = rc == want_rc and want in out
+            bad += not ok; total += 1
+            print(f"{'ok  ' if ok else 'FAIL'} readback script: {name}" + ("" if ok else f" (exit {rc}, {out.strip()!r})"))
+        for py in sorted(pathlib.Path(__file__).resolve().parent.glob("*.py")):
+            ok = re.search(r"(?m)^sys\.dont_write_bytecode = True", py.read_text(encoding="utf-8")) is not None
+            bad += not ok; total += 1
+            print(f"{'ok  ' if ok else 'FAIL'} {py.name}: sets sys.dont_write_bytecode, so a run from a staged copy writes no __pycache__ into it")
         ok, detail = migrate_floor_ok()
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} migrate-log: --id-floor-from takes a numbered file's prefix only and a legacy log's headings (floor 15)"
@@ -4333,7 +4622,7 @@ def check_bundle(path, fails):
         fails.append("bundle: no members found")
 
 
-GATE_VALUE_OPTS = ("--live", "--bundle", "--pack", "--repo")
+GATE_VALUE_OPTS = ("--live", "--bundle", "--pack", "--repo", "--renamed")
 
 
 def parse_gate_args(args):
@@ -4347,7 +4636,14 @@ def parse_gate_args(args):
         if a in GATE_VALUE_OPTS:
             if i + 1 >= len(args) or args[i + 1].startswith("--"):
                 return f"{a} needs a value"
-            opts[a] = args[i + 1]; i += 2
+            if a == "--renamed":
+                old, eq, new = args[i + 1].partition("=")
+                if not (eq and old and new):
+                    return f"--renamed takes <old>=<new>, got {args[i + 1]!r}"
+                opts.setdefault(a, {})[old] = new
+            else:
+                opts[a] = args[i + 1]
+            i += 2
             continue
         if a.startswith("--"):
             return f"unknown option {a}"
@@ -4367,6 +4663,10 @@ GATE_ARGS_FIXTURES = [
     ("--live without its value is a usage error", ["sk", "--live"], None, None),
     ("an unknown option is a usage error", ["sk", "--lvie", "lv"], None, None),
     ("two directories are a usage error", ["sk", "lv"], None, None),
+    ("--renamed repeated: every rename kept", ["sk", "--live", "lv", "--renamed", "references/a.md=references/c.md",
+     "--renamed", "references/b.md=references/d.md"], "sk",
+     {"--live": "lv", "--renamed": {"references/a.md": "references/c.md", "references/b.md": "references/d.md"}}),
+    ("--renamed without an = is a usage error", ["sk", "--renamed", "references/a.md"], None, None),
 ]
 
 
@@ -4411,7 +4711,7 @@ def main(argv):
     fails = []
     check_dir(skill_dir, fails)
     if live:
-        check_live_set(skill_dir, live, fails)
+        check_live_set(skill_dir, live, fails, opts.get("--renamed"))
     if repo:
         check_repo_versions(repo, fails)
     if pack_to and not fails:
