@@ -2062,7 +2062,10 @@ the project, or the workspace root, so the block is in context from its
 first turn; a folder named only in the brief does not load it. Before
 briefing a delegate under an agent definition or instructions file, run
 the lookup for that file's name with `--query-only` (no load rides with
-it, so no `loaded` line); its open entries shape the brief. A controller
+it, so no `loaded` line); its open entries shape the brief. Install state
+reaches a delegate only as measured: the brief states the digest compared
+and the installed mirror's sync time, never an "installed" relayed from
+the user's summary or another run's report. A controller
 that dispatches a specialist outside its own harness puts one line in
 the task context — `task-observer: the controller observes; report
 observations in your handoff` — because the specialist cannot see its
