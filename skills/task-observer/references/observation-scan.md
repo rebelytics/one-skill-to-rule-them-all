@@ -234,7 +234,16 @@ on the `UNFILLED` line instead — a write in progress (another session's,
 or this one's a moment ago) or an abandoned one; it already holds its id,
 so it is filled or declined the same way, never reused or deleted. A
 header whose `id:` does not read as the filename prefix is named on its
-own `NOTE:` line: fix the field after reading the body, never the name. If the observation can be reconstructed — this session wrote it,
+own `NOTE:` line: fix the field after reading the body, never the name.
+One headerless file is not an interrupted write: one whose number an
+archived entry carries is text appended by path after the archival sweep
+moved that entry, and the append created the file. It shows as LOST ENTRIES
+and DUPLICATE ID together, the helper issues no id while it stands, and the
+scan adds a `STRAY APPEND REFUSED` line naming both files with the fold
+command — append the stray's text to the archived entry, check the tail with
+`cmp`, then remove the stray — and exits 2; it changes no file itself. A
+correction folded that way still reaches no queue: reopen or re-carry the
+entry when the text changes what it says. If the observation can be reconstructed — this session wrote it,
 or the slug and the session record say enough — write the body into
 that file now; otherwise give it a minimal header (`id` from the prefix,
 a `title` naming the slug, `status: declined`, `resolved:` today,
@@ -247,7 +256,8 @@ scan refuses (exit 2) a root with no `skill-observations/observation-log/`
 under it, naming the likely cause — the log's own directory passed as the
 root, a first run, a pre-3.0 `log.md` — and halts (exit 1, `SCAN TOOLS
 MISSING`) when a command it runs is off PATH, or when a count does not read
-as a number. None of the three writes the checkpoint line: a trace with
+as a number; a stray append (above) is refused after a full scan, exit 2
+with the end line naming it. None of the first three writes the checkpoint line: a trace with
 empty counts once recorded a scan that read nothing. One near-miss resolves
 instead of refusing: a root named `skill-observations/` that holds
 `observation-log/` scans its parent, with a `NOTE: root resolved:` line in

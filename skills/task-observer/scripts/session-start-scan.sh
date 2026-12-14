@@ -61,7 +61,7 @@
 #                     is a NOTE line, never a stall.
 #
 # Prints, on stdout, in this order: any DUE / NOTE / LOST ENTRIES / UNFILLED /
-# DUPLICATE ID / RESURRECTED lines
+# DUPLICATE ID / STRAY APPEND REFUSED / RESURRECTED lines
 # (DUE: a session-start duty still owed — `DUE: workspace creation` when one
 # of the four artefacts the Workspace creation command makes is missing,
 # `DUE: starter-set reconciliation` when skill-observations/
@@ -85,7 +85,9 @@
 # count and the entries; DUPLICATE ID — NNNN:
 # <file1>, <file2> when two files across observation-log/ and archive/ share
 # a numeric prefix — a write that went around the id snippet's prefix
-# guard; RESURRECTED — when an active file is byte-identical to its
+# guard; STRAY APPEND REFUSED — when an active file with no header shares
+# its number with one archived entry (an append by path after archival),
+# with the fold command, exit 2; RESURRECTED — when an active file is byte-identical to its
 # same-named archive/ copy, a restored archive entry, never renumbered); the
 # NOTE lines for a header key written twice, for an actioned entry whose
 # resolution: gives a skill: member no disposition, and for a file holding a
@@ -118,8 +120,8 @@
 # that search makes (another root's SPLIT STORE, a NOTE when the search hit
 # its limit); then the summary
 # block: the `staged:` and `review:` lines again, every finding line (DUE /
-# NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / RESURRECTED / SPLIT STORE /
-# GAP) repeated VERBATIM, and LAST one `end of scan` line
+# NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / STRAY APPEND REFUSED /
+# RESURRECTED / SPLIT STORE / GAP) repeated VERBATIM, and LAST one `end of scan` line
 # repeating the counts, how many finding lines stand above the entries, how
 # many bytes stdout carried above it, and this script's version (VERSION below, equal to the skill's `metadata.version`), so
 # a run can tell a script that lacks a feature from one that is broken. The findings
@@ -154,7 +156,9 @@
 #      log.md, a root that does not exist; a root named skill-observations/
 #      that holds the log is resolved to its parent instead, with a NOTE), an
 #      --entries-to path that exists and is not empty, an unknown option, or
-#      any argument after the root (an option there is a usage error)
+#      any argument after the root (an option there is a usage error);
+#      or, after a full scan, a STRAY APPEND REFUSED line (the end line names
+#      it; a content print's own non-zero status takes precedence)
 #   3  --entries-to left its file empty while numbered files exist: a broken
 #      run, named by a NOTE line in the summary block and the sidecar
 #   any other non-zero status is the content print's own (the counts and the
@@ -604,6 +608,24 @@ if [ -n "$dups" ]; then
   # a here-string, not a pipe: `finding` must update fx and findings in THIS shell
   while IFS= read -r line; do [ -n "$line" ] && finding "DUPLICATE ID — $line — two writes share one id; re-id the uncited file (else the later one) in the next review and never cite the number bare"; done <<< "$dups"
 fi
+# Stray append: a numbered active file with no header whose number one
+# archived entry carries. It is text appended by path to an entry the
+# archival sweep had moved, so the append created a new file: the pair
+# shows as LOST ENTRIES and DUPLICATE ID, and the creation helper issues no
+# id while it stands. Both findings stay; this line adds the refusal and
+# the fold, and the scan exits 2. Nothing here changes a file.
+nstray=0
+stray=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" ! -empty -exec awk 'FNR==1 {sub(/^\357\273\277/, ""); if (!/^---[[:space:]]*$/) print FILENAME; nextfile}' {} + 2>/dev/null | sed 's|.*/||' | LC_ALL=C sort)
+if [ -n "$stray" ] && [ -d "$d/archive" ]; then
+  while IFS= read -r b_s; do
+    case $b_s in ([12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*|"") continue ;; esac
+    m_s=$(find "$d/archive" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/||' | LC_ALL=C awk -v b="$b_s" 'BEGIN {n = substr(b, 1, match(b, /[^0-9]/) - 1) + 0} {p = substr($0, 1, match($0, /[^0-9]/) - 1); if (p != "" && p + 0 == n) print}')
+    [ -n "$m_s" ] && [ "$(printf '%s\n' "$m_s" | grep -c .)" -eq 1 ] || continue
+    a_s="$d/$b_s"; r_s="$d/archive/$m_s"
+    finding "STRAY APPEND REFUSED — $b_s has no header and archive/$m_s carries its id: text appended by path to an entry the archival sweep had moved, not an interrupted write, so the LOST ENTRIES never-delete does not cover it; no id is issued while it stands. Fold it into the archived entry, check the tail, then remove the stray (the scan changed nothing): n=\$(wc -c < \"$a_s\") && cat \"$a_s\" >> \"$r_s\" && tail -c \"\$n\" \"$r_s\" | cmp -s - \"$a_s\" && rm \"$a_s\"; if the text corrects the entry, reopen or re-carry it"
+    nstray=$((nstray + 1))
+  done <<< "$stray"
+fi
 # Duplicate header keys, active and archive/: a top-level key written twice
 # passes every count here, and parsers disagree on which copy they keep (a
 # batch edit once wrote one entry's lines over another's this way).
@@ -987,12 +1009,13 @@ else
 fi
 st=; [ "$rc" -eq 0 ] || st="; content print exited $rc"
 [ -n "${empty_ent:-}" ] && st="; the entries file is EMPTY (exit 3)"
+if [ "$nstray" -gt 0 ] && [ "$rc" -eq 0 ]; then rc=2; st="; $nstray stray append(s) refused (exit 2): fold each as its line says"; fi
 bytes="bytes above this line not counted (no mktemp)"
 if [ -n "$buf" ]; then
   by=$(( by0 + $(wc -c < "$buf" | tr -d ' ') ))
   exec >&5; cat "$buf"; rm -f "$buf"; trap - EXIT
   bytes="$by bytes above this line: a saved or cut copy holding fewer is a truncated scan"
 fi
-printf 'end of scan — files: %s  parsed: %s  suspect: %s  archive-suspect: %s  resurrected: %s  principles: %s; finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / RESURRECTED / SPLIT STORE / GAP): %s, %s %s%s%s; full headers in %s; %s. Read the output whole: never cut it with head, tail or grep — session-start-scan.sh v%s\n' \
+printf 'end of scan — files: %s  parsed: %s  suspect: %s  archive-suspect: %s  resurrected: %s  principles: %s; finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / STRAY APPEND REFUSED / RESURRECTED / SPLIT STORE / GAP): %s, %s %s%s%s; full headers in %s; %s. Read the output whole: never cut it with head, tail or grep — session-start-scan.sh v%s\n' \
   "$n" "$parsed" "$suspect" "$a_sus" "$nres" "$pr" "$fx" "$rep" "$sc" "$ent" "$st" "$hd_note" "$bytes" "$VERSION"
 exit "$rc"

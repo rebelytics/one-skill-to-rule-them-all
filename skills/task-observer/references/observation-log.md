@@ -700,7 +700,10 @@ uncovered remainder leaves every queue, because the entry is marked resolved.
 Core rule (How to Log); re-read first — a parallel review may have resolved it
 — and never rewrite a file you don't own. Append an instance with
 `scripts/extend-observation.sh`, never a redirect onto a remembered path: it
-finds the entry by id and refuses an archived or resolved one.
+finds the entry by id and refuses an archived or resolved one. A redirect
+onto the path of an entry the sweep has since archived creates a headerless
+file under its number; the scan refuses it with the fold command
+(`observation-scan.md`, "An empty scan over a non-empty log is a broken command").
 
 **Changing fields** (core, "Changing an existing observation") goes through
 `scripts/set-fields.sh` (its refusals: below); a `use_evidence:` line is

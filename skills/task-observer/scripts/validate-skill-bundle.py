@@ -1962,6 +1962,14 @@ SCAN_FIXTURES = [
      "and of the entries below: 0002-b.sync-conflict-20260101-120000-ABC.md", 1, "DUPLICATE ID — 0002"),
     ("two files share a prefix across active and archive: DUPLICATE ID names both", "dupid", True, 0,
      "DUPLICATE ID — 0002: 0002-b.md, archive/0002-z.md", 1, ""),
+    ("a headerless active file whose id one archived entry carries: STRAY APPEND REFUSED with the fold, exit 2",
+     "stray", True, 2, "STRAY APPEND REFUSED — 0002-b.md has no header and archive/0002-z.md carries its id", 1, ""),
+    ("the stray append keeps the DUPLICATE ID finding beside its own line", "stray", True, 2,
+     "DUPLICATE ID — 0002: 0002-b.md, archive/0002-z.md", 1, "\x01"),
+    ("the stray append's fold appends, compares the tail with cmp, then removes the stray", "stray", True, 2,
+     '| cmp -s - "', 1, ""),
+    ("a headerless file whose id no archived entry carries stays LOST ENTRIES only, exit 0", "compact", True, 0,
+     "LOST ENTRIES — no header", 1, "STRAY APPEND REFUSED —"),
     ("a zero-padded and a bare prefix are one id", "dupid-pad", True, 0,
      "DUPLICATE ID — 0002: 0002-b.md, 2-c.md", 1, ""),
     ("an active file byte-identical to its archive copy is RESURRECTED, not a duplicate", "resurrect", True, 0,
@@ -2119,7 +2127,7 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
         if scenario == "resurrect":
             (log / "archive" / "0002-b.md").write_text('---\nid: 2\ntitle: "restored copy"\nstatus: open\n---\n', encoding="utf-8")
             (log / "archive" / "0003-z.md").write_text('---\nid: 3\ntitle: "old"\nstatus: actioned\n---\n', encoding="utf-8")
-        if scenario == "dupid":
+        if scenario in ("dupid", "stray"):
             (log / "archive" / "0002-z.md").write_text('---\nid: 2\ntitle: "old"\nstatus: actioned\n---\n', encoding="utf-8")
         ck = root / "skill-observations" / "checkpoints.log"
         ck.write_text("", encoding="utf-8")
@@ -2151,6 +2159,8 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
                                ("0003-c.md", '---\nid: 3\ntitle: "plain"\n---\n'),
                                ("0004-d.md", '---\nid: 5\ntitle: "wrong"\n---\n')],
                     "dupid": [("0002-b.md", '---\nid: 2\ntitle: "new"\n---\n')],
+                    # a correction appended by path after 0002 was archived: no header
+                    "stray": [("0002-b.md", "**Correction:** the earlier reading was wrong.\n")],
                     "dated": [("2026-01-01-hand-note.md", '---\ntitle: "hand"\n---\n'),
                               ("archive/2026-z.md", '---\nid: 2026\ntitle: "old"\nstatus: actioned\n---\n')],
                     # a date: line replaced by a stray line that holds a control character
@@ -2229,7 +2239,7 @@ def scan_repeat_ok(scenario, prefix):
     rc, out, _, side = scan_case(scenario, True)
     if not prefix:
         return (rc == 0 and side == "" and ", repeated just above this line" in out
-                and "finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / RESURRECTED / SPLIT STORE / GAP): 0," in out,
+                and "finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / STRAY APPEND REFUSED / RESURRECTED / SPLIT STORE / GAP): 0," in out,
                 f"sidecar {side!r}")
     lines = [l for l in out.splitlines() if l.startswith(prefix)]
     if len(lines) != 2 or lines[0] != lines[1]:
@@ -2250,6 +2260,8 @@ SCAN_REPEAT_FIXTURES = [
     ("no finding: nothing repeated, the sidecar is written empty", "fields", ""),
     ("a DUPLICATE ID line is repeated, counted and written like the others", "dupid",
      "DUPLICATE ID — 0002: 0002-b.md, archive/0002-z.md"),
+    ("a STRAY APPEND REFUSED line is repeated, counted and written like the others", "stray",
+     "STRAY APPEND REFUSED — 0002-b.md"),
 ]
 
 
