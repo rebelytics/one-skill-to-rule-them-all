@@ -465,7 +465,7 @@ section or rule; for new skills, scope and key components.]
 
 - [ ] **Every prose value is double-quoted, and so is a list entry holding a
 colon.** `title`, `siblings_checked`, `area`, `session_context`,
-`resolution`, `parked_until` and `reference` carry free text, which contains `: `;
+`resolution`, `parked_until` and `reference` carry free text, which contains `: ` or ` #`;
 a plugin-scoped name in a `[]` list (`[plugin:name]`) is quoted too (`"…"`, inner
 `"` as `\"`); bare kebab-case names, dates and status words stay bare. Load
 `references/observation-log.md` ("Frontmatter fields") for why and the drift.
