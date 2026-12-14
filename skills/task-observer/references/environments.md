@@ -292,7 +292,15 @@ file discovery does not reach (in Claude Code, a CLAUDE.md in a parent
 folder of the user's work instead of the user-level file, when the run's
 working directory lies outside it), and only where no such placement
 exists, add an exclusion line beside the block naming the run — never a
-run-output path. A consumer the list missed shows up later as a job that stalls
+run-output path. In Claude Code (at last verification) the user-level
+`~/.claude/CLAUDE.md` is also read as an ancestor `.claude/CLAUDE.md` by
+every run whose working directory lies under the home folder, so neither a
+separate `CLAUDE_CONFIG_DIR` nor `--setting-sources project,local` keeps it
+out; `claudeMdExcludes` naming the file's absolute path in that run's
+settings does, and so does `--setting-sources local`. Prefer either to an
+exclusion line, and confirm it from inside the run (`/context`) started in
+a working directory under the home folder: a test from outside it hides
+the leak. A consumer the list missed shows up later as a job that stalls
 at the protocol's first call — a missing entry here, not a defect in the block.
 
 On Windows, pin the drive-letter form (`C:/Users/<user>/...`): PowerShell,
