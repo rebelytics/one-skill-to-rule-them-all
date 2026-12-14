@@ -275,8 +275,8 @@ for one skill rarely share a name.
 **Check for a restatement before writing.** Before creating the file, list
 the open observations that name the same target skill at write
 time — never from the session-start scan, which a sibling session's write
-makes stale within minutes (`skill-load.sh` with
-`--query-only`, which writes no `loaded` line, or `find observation-log -name
+makes stale within minutes (`bash "<skill directory>/scripts/skill-load.sh" "[ABSOLUTE PATH]" <skill-name> --query-only`,
+root first and the option last, which writes no `loaded` line, or `find observation-log -name
 '*.md' -exec grep -l -E "^(skill|target_file):.*<bare-name>" {} +`) and read those titles. If the
 finding is the same one restated — the same rule, the same failure shape, a
 different example — extend the existing entry instead, never a new file
