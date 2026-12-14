@@ -232,7 +232,7 @@ The `- [ ]` items under How to Log are ticked in the reply of the turn that writ
    fact about where you looked, not about the world.
    If `[workspace folder]/skill-updates/` (beside `skill-observations/`, never
    inside it; the scan's `staged:` line names it) holds anything, reconcile
-   it before announcing it, by `scripts/diff-staged.sh` (an ERROR is never clean):
+   it before announcing it, by `scripts/diff-staged.sh <staged-skill-dir> <live-skill-dir>`, once per staged skill directory (an ERROR is never clean):
    the procedure and its cases are in `references/weekly-review.md`
    ("Staged-work reconciliation gate") — load it before judging any entry. Then say "N staged updates awaiting review".
 - [ ] **7. First run, or a named past session.** If the log is empty and the
