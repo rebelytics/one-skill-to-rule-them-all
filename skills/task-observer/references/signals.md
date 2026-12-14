@@ -136,7 +136,11 @@ permission rule that refuses the call; a lint or gate check that fails the
 artefact; a default or path layout that makes the wrong action unavailable;
 a script that performs the step so it cannot be performed differently. What
 does not count: a bolder warning, the same rule moved somewhere more
-prominent, a checklist item, or a promise to be careful.
+prominent, a checklist item, or a promise to be careful. A warning at the
+top of a file is read when the file is opened, not when it is appended to,
+so it guards nothing a write by path skips; where the hazard can be checked
+mechanically, put the assertion next to what it guards, in the command that
+performs the write.
 
 **A barrier counts once it is armed, not once it is written** — and a
 change to an existing one, including a new branch added behind an entry
