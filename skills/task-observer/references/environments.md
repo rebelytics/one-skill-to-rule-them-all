@@ -2083,10 +2083,12 @@ the lookup for that file's name with `--query-only` (no load rides with
 it, so no `loaded` line); its open entries shape the brief. Install state
 reaches a delegate only as measured: the brief states the digest compared
 and the installed mirror's sync time, never an "installed" relayed from
-the user's summary or another run's report. A controller
-that dispatches a specialist outside its own harness puts one line in
-the task context — `task-observer: the controller observes; report
-observations in your handoff` — because the specialist cannot see its
+the user's summary or another run's report. Every delegate brief names
+the exemption in one line, for a subagent and for a specialist outside
+the controller's own harness alike — `task-observer: you are a subagent
+of a session that runs it; do not run its Session Start Protocol or write
+to the log; report observations in your handoff` — because a subagent can
+read the activation block as its own rule and a specialist cannot see its
 caller. A controller that starts another agent tool through a script
 also sets `TASK_OBSERVER_ROLE=child` in that launcher's environment: a
 role line is a sentence the child must prefer over the activation block
