@@ -1691,9 +1691,11 @@ the summary carries.
    installed for the test week; both are staged copies under
    `skill-updates/` with their own manifest entries, and neither is
    pushed by the review. **A skill under test is no reason to hold a
-   change:** safe ones go to the main staging, needs-test ones onto the
-   current branch, or onto the next when its merge review is too close
-   for a test period; only an item that needs a user decision waits. For
+   change:** every run puts its safe ones in the main staging and its
+   needs-test ones onto the current branch line, whatever the days left
+   before that line's merge review, which judges each item on its
+   evidence; a doc-only fix that makes sense is safe-to-main by default.
+   Only an item that needs a user decision waits. For
    a skill under test the review also writes each round's per-file diff
    against the branch line beside the staging —
    `<anchor>/<skill>.round.diff`, built with `diff -ruN` (with `-N`, or a
