@@ -491,7 +491,11 @@ cite from (`curl` the raw file, then `cmp`), and state the outcome and the
 command in the report, because a citation from an unchecked local copy
 reads exactly like one from HEAD; when the copies differ or the local
 install is modified, re-read the defect itself at HEAD, because it may
-already be fixed; a draft written in an earlier session is checked again
+already be fixed; HEAD is the branch changes land on — the one
+CONTRIBUTING or the pull request template names, else the one recent pull
+requests merge into — and where a release or test branch runs ahead of the
+default branch, check there too, since a gap still on the default branch
+may already be fixed on it; a draft written in an earlier session is checked again
 before it is sent; (4) match the repository's house style for reports.
 The pre-flight is where this skill reaches the network, and only after
 the user has asked for a report to be drafted; nothing before that point
