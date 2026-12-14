@@ -201,6 +201,7 @@ task-observer is indexed in these community lists and skill directories:
 - [ToolPassed](https://toolpassed.com/skills/one-skill-to-rule-them-all/)
 - [QAI](https://qai.io/skills/rebelytics/one-skill-to-rule-them-all/task-observer)
 - [vibecode.kr](https://vibecode.kr/skills/task-observer-one-skill-to-rule-them-all)
+- [What the tech — Claude skills directory](https://whathetech.net/claude-skills/task-observer-by-rebelytics)
 
 ## Recommended by
 
@@ -270,6 +271,7 @@ I would like to thank the following creators, platforms, publications, companies
 - Philo (AI Post Hub): [https://aiposthub.com/claude-skills-five-check-before-install-claude-mem-skills-sh-audit/](https://aiposthub.com/claude-skills-five-check-before-install-claude-mem-skills-sh-audit/)
 - João Guirunas: [https://joaoguirunas.com/open-source/skills/5-plugins-claude-code-tokens](https://joaoguirunas.com/open-source/skills/5-plugins-claude-code-tokens)
 - Digital Zoom Studio: [https://digitalzoomstudio.net/2026/11/5-upgrades-for-claude-what-each-one-does-what-it-costs-and-the-one-to-use-with-care/](https://digitalzoomstudio.net/2026/11/5-upgrades-for-claude-what-each-one-does-what-it-costs-and-the-one-to-use-with-care/)
+- Vadim Vision: [https://vadimvision.fr/ressources/5-skills-claude/](https://vadimvision.fr/ressources/5-skills-claude/)
 
 If I forgot to list your recommendation here, please let me know or submit it via a PR in the same format as the others.
 
