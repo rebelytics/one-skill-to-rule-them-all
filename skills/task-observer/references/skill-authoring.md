@@ -871,6 +871,15 @@ record how to obtain it.
    sync: its freshness is its sync mark, and until that mark postdates
    the change under test it cannot be checked yet — say so, never
    classify it (weekly-review.md, "Staged-work reconciliation gate").
+   Freshness picks the copy to read from, not where a write lands: record
+   per copy who owns a write to it — locally owned (the patch persists),
+   upstream-managed (a pull, plugin update or sync manifest reverts it) or
+   read-only — from the artefact's own declaration and the machinery
+   beside it (a `.git/` with a remote, a plugin cache path, a manifest
+   listing the skill), and before delivering name each copy the write will
+   not reach, the version skew that leaves and the invocation name that
+   reaches it; two byte-identical copies leave freshness nothing to say,
+   which is exactly when this decides which version runs.
    During multi-pass work in interactive sessions, snapshot the staged
    copy before each pass (weekly-review.md, Delivery — an unversioned
    staging tree keeps no other baseline) and re-verify the baseline
