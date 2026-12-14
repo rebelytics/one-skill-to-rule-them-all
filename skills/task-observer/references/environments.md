@@ -722,6 +722,17 @@ last step escapes the whole message: a Windows path's backslashes or a
 `"` in a folder name otherwise produce output that does not parse, and a
 hook whose output does not parse injects nothing.
 
+**A seeded pointer names the stable thing, never a dated instance.** A
+hook message or a seeded prompt that names one instance of a rolling
+artefact — this week's review record, the newest staging round — keeps
+resolving after the artefact rolls on, to the old instance, and nothing
+errors. Name what stays true (an index entry, a family name, "the newest
+`<prefix>-*` by date") and let the session resolve the instance; a dated
+instance is named only as evidence, with its date and an instruction to
+check the index for a newer one. The test before writing a literal into a
+hook or a seeded prompt: will it still be true in a week, and if not, what
+errors when it stops being true.
+
 On native Windows, Claude Code runs hook commands through Git Bash, where
 a bare `bash` or `python` can resolve to WSL's `System32\bash.exe` or the
 Microsoft Store stub under `WindowsApps`, and neither runs the hook.
@@ -1871,7 +1882,9 @@ a tool search for the device file tools, then the listing as the first
 call of batch 2 — never a shell command in its place), then invoke
 <skills>", and keep the probe's procedure and failure handling in the
 skill. The clause names the channel so a run that reads only the prompt
-cannot substitute a shell command for the probe.
+cannot substitute a shell command for the probe. Every other path or file
+the prompt names follows the seeded-pointer rule beside the session-start
+hook: the stable name, never a dated instance.
 
 **The second listed action leaves a started marker.** After the probe,
 every scheduled review prompt writes the date and time to
