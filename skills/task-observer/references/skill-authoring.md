@@ -1600,7 +1600,10 @@ With the sidecar present, `validate-skill-bundle.py` fails when:
   "found", "reported", "a review", "later illustrated": the reason
   states what the file now contains. In a published skill it is
   public text, read under the same confidentiality and dated-claim
-  rules as the content beside it. The threshold comes from the measured distribution
+  rules as the content beside it. Each change adds its own `;`-separated
+  clause, and a merge that takes only some of a line's changes rebuilds
+  each ceiling line from the merged tree — its count, the clauses of the
+  changes taken — never carrying a branch's line over. The threshold comes from the measured distribution
   over one library at last measurement, not from intuition: one to eight
   triggers almost everywhere, three files above eight, and the two files
   just under the earlier threshold of 12 were the ones readers described

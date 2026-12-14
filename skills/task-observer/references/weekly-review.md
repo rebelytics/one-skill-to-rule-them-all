@@ -1690,7 +1690,12 @@ the summary carries.
    `release/vX.Y.Z` for the version the branch will become), the one
    installed for the test week; both are staged copies under
    `skill-updates/` with their own manifest entries, and neither is
-   pushed by the review. **A skill under test is no reason to hold a
+   pushed by the review. **On a merge-review day the main staging is
+   seeded from the repository's current `main`, before the merge,** never
+   from the line the merge may take: the decision comes later that day,
+   and a main staging that assumes it ships nothing when the merge is held
+   or partial, so the safe hunks are staged against pre-merge `main` and
+   ship whatever the decision. **A skill under test is no reason to hold a
    change:** every run puts its safe ones in the main staging and its
    needs-test ones onto the current branch line, whatever the days left
    before that line's merge review, which judges each item on its
@@ -1749,9 +1754,10 @@ one promise a version exists to keep.
 
 **Standing rule — a branch is cut together with its test plan and its
 hold, by one command.** The session that cuts a release/test branch
-classifies every change on it as *exercised naturally by a week of use*
-or *unlikely to happen naturally*, and for the second class writes a test
-plan — fixture, procedure and pass criterion per change — as an
+writes a test plan that gives every change on it a synthetic check —
+fixture, procedure and pass criterion — noting beside it where a week of
+use would also exercise it, since a natural-only row rarely fires within
+one test week; the plan is an
 observation whose `skill:` list names the branch's skill, created `open`
 and parked in the same turn. Filed that way, the plan reaches the merge
 review by procedure rather than by anyone remembering, and the merge step
@@ -1849,7 +1855,8 @@ claim per round, whatever it stages; a round that stages no skill leaves its
 read finds a file under it. The guard line still refuses to seed over an
 existing skill directory. A published skill's round that classified its
 changes (pass 4) seeds both copies from live in this step, `<skill>` for the
-branch and `<skill>.main` for main, so the main staging cannot be skipped
+branch and `<skill>.main` for main (on a merge-review day from pre-merge
+`main`, pass 4), so the main staging cannot be skipped
 (the validator's name check reads the directory: validate and pack
 `<skill>.main` from a copy named `<skill>`).
 
