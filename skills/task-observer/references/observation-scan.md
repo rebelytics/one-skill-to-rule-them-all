@@ -520,6 +520,13 @@ where a run has just found something worth reporting and is most likely to
 stop instead (observed: an unattended run took a permission error on its
 first external write and ended with no report and no entry).
 
+**Text the user must see is the last thing in its turn.** On some
+surfaces the text written before a tool call in the same turn is never
+shown, so a summary followed by one more call — a flush, a reminder armed,
+a message sent — reaches nobody. So the flush a final report triggers runs
+first, the report is written after it, and a turn that owes the user text
+makes no arming or messaging call after the text.
+
 **A finding met while resolving or discussing another observation gets
 its own file in the same turn.** A `resolution:` field, a summary line or
 a chat aside is never its carrier: nothing scans a resolution for new
