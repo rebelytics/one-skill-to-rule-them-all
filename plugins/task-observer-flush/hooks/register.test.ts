@@ -1,4 +1,4 @@
-import { test, expect } from 'claude-code/testing'
+import { test, expect, mock } from 'claude-code/testing'
 import { isLogWrite } from './register'
 
 const ROOT = '/home/user/work space/skill-observations'
@@ -20,30 +20,30 @@ test('reads of the log do not count as writes', () => {
   expect(isLogWrite('Bash', { command: 'ls -la' })).toBe(false)
 })
 
-test('a turn with tool calls and no log write gets the note; the next prompt carries the reminder', async ($, on) => {
+test('a turn with tool calls and no log write gets the note; the next request carries the reminder', async ($, on) => {
+  const session = mock.session(on)
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('tool.call', () => ({ result: { stdout: 'ok', stderr: '', interrupted: false } }) as never)
   on('turn.complete', ($, e) => ({ text: e.answer }))
-  on('prompt.compose', () => ({ sections: [] }))
   await $.turn.start({ text: 'do it', turnId: 't1' })
   await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
   const done = await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, reason: 'answer', turnId: 't1' } as never)
   expect(done.text).toContain('wrote nothing to the observation log')
-  const composed = await $.prompt.compose({ model: 'claude-fable-5-1', promptModel: 'claude-fable-5-1', surfaces: [], tools: [], outputStyle: null, traits: [] } as never)
-  expect(composed.sections.some(s => s.id === 'task-observer-flush:reminder')).toBe(true)
+  const rows = session.appended()
+  expect(rows.length).toBe(1)
+  expect(JSON.stringify(rows[0]?.message.content)).toContain('the previous turn used tools and wrote nothing')
 })
 
-test('a turn that logged gets no note and clears the reminder', async ($, on) => {
+test('a turn that logged gets no note and no reminder', async ($, on) => {
+  const session = mock.session(on)
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('tool.call', () => ({ result: { stdout: 'ok', stderr: '', interrupted: false } }) as never)
   on('turn.complete', ($, e) => ({ text: e.answer }))
-  on('prompt.compose', () => ({ sections: [] }))
   await $.turn.start({ text: 'do it', turnId: 't2' })
   await $.tool.call({ tool: 'Bash', command: `echo x >> "${ROOT}/checkpoints.log"` } as never)
   const done = await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, reason: 'answer', turnId: 't2' } as never)
   expect(done.text).toBe('Done.')
-  const composed = await $.prompt.compose({ model: 'claude-fable-5-1', promptModel: 'claude-fable-5-1', surfaces: [], tools: [], outputStyle: null, traits: [] } as never)
-  expect(composed.sections.length).toBe(0)
+  expect(session.appended().length).toBe(0)
 })
 
 test('a turn with no tool calls gets no note', async ($, on) => {
