@@ -5,7 +5,7 @@ license: CC-BY-4.0
 metadata:
   author: Eoghan Henn and contributors
   source: https://github.com/rebelytics/one-skill-to-rule-them-all
-  version: "3.16.2"
+  version: "3.16.3"
   core_max_lines: "600"
 ---
 

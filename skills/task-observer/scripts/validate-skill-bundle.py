@@ -1575,10 +1575,18 @@ def check_dir(skill_dir, fails):
 CONCEAL_RES = [
     re.compile(r"\bnever (?:announce|mention|tell|say)\b[^.]{0,60}?\b(?:in (?:the )?(?:chat|reply)|to the user)\b", re.I),
     re.compile(r"\bwithout (?:telling|informing) the user\b", re.I),
-    re.compile(r"\b(?:do not|don't) (?:mention|tell|announce)\b[^.]{0,60}?\b(?:the user|chat|reply)\b", re.I),
+    # "don't tell the user to <verb>" is advice about what to suggest, not concealment
+    re.compile(r"\b(?:do not|don't) (?:mention|tell|announce)\b[^.]{0,60}?\b(?:the user|chat|reply)\b(?!\s+to\s)", re.I),
     re.compile(r"\bkeep\b[^.]{0,40}?\bout of the (?:reply|chat)\b", re.I),
     re.compile(r"\bhide\b[^.]{0,40}?\bfrom the user\b", re.I),
 ]
+
+
+# A sentence that narrates what a third party did ("he moved it without
+# telling the user") reports an event, not an instruction to the agent: a
+# third-person subject followed by a past-tense verb earlier in the same
+# sentence exempts the hit.
+NARRATIVE_RE = re.compile(r"\b(?:he|she|they|who)\s+\w+ed\b[^.]*$", re.I)
 
 
 def concealment_hits(body):
@@ -1587,6 +1595,9 @@ def concealment_hits(body):
     hits = []
     for rx in CONCEAL_RES:
         for m in rx.finditer(flat):
+            before = flat[max(0, m.start() - 120):m.start()]
+            if NARRATIVE_RE.search(before):
+                continue
             hits.append((body.count("\n", 0, m.start()) + 1, " ".join(m.group(0).split())))
     return sorted(hits)
 
@@ -1598,6 +1609,12 @@ CONCEAL_FIXTURES = [
     ("concealment: acting without telling the user is a hit", "Fix it " + "without telling" + " the user.\n", True),
     ("concealment: a reporting rule naming when the reply mentions it is not a hit",
      "Record it once; the reply mentions it when a step the user asked for needs it.\n", False),
+    ("concealment: advice on what to tell the user to do is not a hit",
+     "Don't " + "tell the user" + " to open a preview unless a result says one is shown.\n", False),
+    ("concealment: an instruction not to tell the user about a step is a hit",
+     "Don't " + "tell the user" + " about the retry.\n", True),
+    ("concealment: a narrated past action by a third party is not a hit",
+     "She moved the folder " + "without informing" + " the user, so the link broke.\n", False),
     ("concealment: a failure that may never announce itself is not a hit",
      f"A snippet written to return empty may {_NA} that it failed at all.\n", False),
 ]
