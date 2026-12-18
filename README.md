@@ -202,6 +202,7 @@ task-observer is indexed in these community lists and skill directories:
 - [QAI](https://qai.io/skills/rebelytics/one-skill-to-rule-them-all/task-observer)
 - [vibecode.kr](https://vibecode.kr/skills/task-observer-one-skill-to-rule-them-all)
 - [What the tech — Claude skills directory](https://whathetech.net/claude-skills/task-observer-by-rebelytics)
+- [SkillNest](https://skillnest.dev/skills/one-skill-to-rule-them-all/)
 
 ## Recommended by
 
