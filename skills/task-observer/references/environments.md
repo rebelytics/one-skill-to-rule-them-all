@@ -1225,7 +1225,10 @@ workspace probe AND the session-start skill loads, named, in one batched
 call; the tier-2 line above is the template. The failure shape: a line naming only the probe
 fires the probe and leaves the loads to a project config that arrives late
 or intermittently, so the first batch carries the probe alone and the
-skills load a batch later. The review's activation regression pass checks
+skills load a batch later. Where that line enumerates lookup commands, the
+enumeration covers every Skill load in the batch, the task's own skill
+included: an enumerated list reads as the complete batch, and a load it
+leaves out runs its lookup a batch late. The review's activation regression pass checks
 for it (`weekly-review.md`, Step 1).
 
 **A deferred probe tool moves the probe to batch 2.** In a cloud session
@@ -1880,8 +1883,9 @@ workspace folder (one `ls` of its absolute path, through the tool that
 reaches it; in a bridged session whose device server is still connecting,
 a tool search for the device file tools, then the listing as the first
 call of batch 2 — never a shell command in its place), then invoke
-<skills>", and keep the probe's procedure and failure handling in the
-skill. The clause names the channel so a run that reads only the prompt
+<the session-start skills> and <the task's skill>, each with its lookup",
+the task's skill named beside the session-start ones, and keep the probe's
+procedure and failure handling in the skill. The clause names the channel so a run that reads only the prompt
 cannot substitute a shell command for the probe. Every other path or file
 the prompt names follows the seeded-pointer rule beside the session-start
 hook: the stable name, never a dated instance.

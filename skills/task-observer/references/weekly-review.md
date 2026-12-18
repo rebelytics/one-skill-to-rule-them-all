@@ -1602,7 +1602,9 @@ read, and a tool name carried on thin reports becomes the name of the noise.
 **Published skills have more inputs than the log and more outputs than
 one staged copy.** For any skill published to a public repository, run
 these four passes before and while staging it; each produces something
-the summary carries.
+the summary carries. Every step a change adds to it first gets the
+maintainer-workflow read (`references/skill-authoring.md`, Confidentiality
+layers, layer 10).
 
 1. **Merge last cycle's release branch first** — and the merge writes the
    merged core ceiling into the `# released core ceiling:` line of

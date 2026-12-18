@@ -761,6 +761,15 @@ in layers so any one catches what others miss:
    script sees either class, so it is a named human read in the
    pre-delivery gate (`weekly-review.md`, Delivery) over every section
    added since the last published tree.
+10. **Maintainer-workflow read (published skills)** — for every step a
+   published skill gains, ask: would another maintainer running this skill
+   ever do this step? A step that exists for one maintainer's own site,
+   tools or projects belongs in that maintainer's internal skill or
+   configuration, even when it is worded generically and gated on a
+   configuration key: the gate makes the step optional, not general. The
+   failure shape: a generically worded step names no person, domain or
+   figure, so it passes every layer above while publishing one
+   maintainer's workflow.
 
 ## Timelessness — shared skills must not capture current state
 
