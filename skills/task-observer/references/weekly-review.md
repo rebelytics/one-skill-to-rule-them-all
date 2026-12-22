@@ -550,15 +550,15 @@ section reading `none` is marked without a write. Report under Log
 integrity: "run-output notes: N harvested from M files; <path> not
 read: <reason>" — an unreachable path is a gap in the log, never a silent zero.
 
-**Read the feedback channels.** Where the instruction file carries the
-`[FEEDBACK CHANNELS]` line (`references/environments.md`, "Configuration
-lines beside the block"), read each channel's unresolved items: the
-files in a named folder, or the open items a named tracker's command
-lists. A tracker is read by selection, not wholesale (a trial; its cost
-is checked below): an interactive review lists each open item's id,
-title and author and opens the bodies of the items the user picks ("all"
-is an answer) or the instruction file names; a scheduled review reads
-the titles only and leaves the bodies to the next interactive review.
+**Read the feedback channels — a tracker by selection, never
+wholesale.** Where the instruction file carries the `[FEEDBACK CHANNELS]`
+line (`references/environments.md`, "Configuration lines beside the
+block"), read each channel's unresolved items: the files in a named
+folder, or a named tracker's open items by id, title and author only. A
+scheduled review never opens an outsider-authored body; an interactive
+review opens only the bodies of the items the user picks ("all" is an
+answer) or the instruction file names (a trial; its cost is checked
+below).
 Record per review how many bodies were opened, how many picks the user
 was asked for, and any convergence found a review later than a full
 read would have found it; after a few reviews the user decides whether
