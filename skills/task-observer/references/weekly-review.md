@@ -1692,7 +1692,12 @@ layers, layer 10).
    `release/vX.Y.Z` for the version the branch will become), the one
    installed for the test week; both are staged copies under
    `skill-updates/` with their own manifest entries, and neither is
-   pushed by the review. **A skill under test is no reason to hold a
+   pushed by the review. **On a merge-review day the main staging is
+   seeded from the repository's current `main`, before the merge,** never
+   from the line the merge may take: the decision comes later that day,
+   and a main staging that assumes it ships nothing when the merge is held
+   or partial, so the safe hunks are staged against pre-merge `main` and
+   ship whatever the decision. **A skill under test is no reason to hold a
    change:** every run puts its safe ones in the main staging and its
    needs-test ones onto the current branch line, whatever the days left
    before that line's merge review, which judges each item on its
@@ -1725,7 +1730,9 @@ layers, layer 10).
    must name an observation whose `skill:` lists this skill. An item with
    no hit stops the round until its carrier is written (How to Log) and
    queued; the round's summary lists each promised item beside its carrier
-   id. A reply is not a queue: promised items with no carrier once missed
+   id. Each carrier is created before any reply, record line or other
+   carrier cites it, and cited by slug until its create has printed the id
+   (`observation-log.md`, "Referencing observations"). A reply is not a queue: promised items with no carrier once missed
    the very line their replies named.
 
 **Standing rule — the review that changes a published skill bumps its
@@ -1751,9 +1758,10 @@ one promise a version exists to keep.
 
 **Standing rule — a branch is cut together with its test plan and its
 hold, by one command.** The session that cuts a release/test branch
-classifies every change on it as *exercised naturally by a week of use*
-or *unlikely to happen naturally*, and for the second class writes a test
-plan — fixture, procedure and pass criterion per change — as an
+writes a test plan that gives every change on it a synthetic check —
+fixture, procedure and pass criterion — noting beside it where a week of
+use would also exercise it, since a natural-only row rarely fires within
+one test week; the plan is an
 observation whose `skill:` list names the branch's skill, created `open`
 and parked in the same turn. Filed that way, the plan reaches the merge
 review by procedure rather than by anyone remembering, and the merge step
@@ -1851,7 +1859,8 @@ claim per round, whatever it stages; a round that stages no skill leaves its
 read finds a file under it. The guard line still refuses to seed over an
 existing skill directory. A published skill's round that classified its
 changes (pass 4) seeds both copies from live in this step, `<skill>` for the
-branch and `<skill>.main` for main, so the main staging cannot be skipped
+branch and `<skill>.main` for main (on a merge-review day from pre-merge
+`main`, pass 4), so the main staging cannot be skipped
 (the validator's name check reads the directory: validate and pack
 `<skill>.main` from a copy named `<skill>`).
 
@@ -2062,7 +2071,12 @@ not create; an explicit loop scope — a delegate enumerates only the
 skills and paths its brief names, never a listing of a shared anchor,
 and refuses to overwrite an existing `.seed/` file (`set -C` before the
 write); where delegates share an anchor, the brief says so and names the
-other delegates' skills as off-limits; whether the pass is a content pass or a reformat —
+other delegates' skills as off-limits; each delegate writes its own staging
+directory and the parent merges them, and a skill goes to the same delegate
+as every script or hook it cites, or the brief fixes the tool's interface for
+both; a rule about a delegate's conduct while staging is stated in the
+brief, never built into a tool's behaviour, where it binds every later
+caller; whether the pass is a content pass or a reformat —
 never both in one edit, and a snapshot of the staged directory taken
 before it (Delivery) — and an explicit rule that subagents do not change
 any observation's status and do not write observations (unless the brief
@@ -2276,6 +2290,19 @@ un-installed (below). The `resolved:` date is load-bearing: archival is
 gated on it (files archive only when it's before today), so a dateless mark
 breaks the cross-session grace period. Do NOT archive same-session — the
 next write on a later day archives them.
+
+**An approved item that a later event delivers gets its trigger at
+landing.** Where the approved change reaches its target only through a
+merge, a pull request or an owner's install, the status writes it owes are
+not left in a note, a record line or the request's description, which no
+step reads at merge: they go into a parked observation whose
+`parked_until:` names the result (the rule in the installed or merged text,
+`observation-log.md`, "A park condition names the result, never your own
+vehicle") and whose body carries the exact `set-fields.sh` lines. The
+session-start scan lists it among the parked entries every session, and the
+first session that finds the result landed runs those lines. A status
+write the approval itself settles runs in the approval's turn, before any
+delegated work starts.
 
 **Step 7 — deliver and summarise.** Stage updated skills (see Delivery
 below). Save the complete record under
@@ -2604,6 +2631,29 @@ there so the user approves the list the rule produced, not a
 description of round directories: the two views diverge at a round that
 stages a skill for the first time in several rounds, whose previous copy,
 in an older directory, is that skill's only rollback.
+
+**A staged bundle of this skill carries its `.bin/` refresh.** Where the
+workspace keeps `skill-observations/.bin/`, a run that stages this skill
+also stages beside the bundle the matching `.bin/` scripts, a `MANIFEST`
+and a `digests.txt` written from the staged scripts as the Step 1 refresh
+writes them from installed ones, for the install to copy with the bundle;
+otherwise its install offer says that the first session after the install
+refreshes `.bin/` before any bridged lookup. Without either, `bin-check.sh`
+refuses every bridged call from the install until someone refreshes it.
+
+**A staged skill and the tools it cites are checked against each other
+before install.** Where a round stages a skill together with a script,
+hook or helper it names — in one directory or by different agents — the
+gate greps every tool name, flag and output label the staged text cites
+and finds each in the staged tool's `--help` or source; a cited flag the
+tool does not take fails the gate, whichever side is right. A tool that
+reads a sibling file takes a path override, so its selftest runs against a
+staged tree, and the install re-runs every selftest on the installed copy.
+The last gate before an install counts as done is a cold dry run: a reader
+who wrote none of the round follows the staged text step by step against
+the staged tools and reports where they disagree. The failure shape: each
+agent passes its own checks, and the skill cites a flag the tool never
+grew.
 
 **Executable artefacts are staged like skills.** The second-violation rule
 makes the review produce barriers — a hook, a lint rule, a script a hook

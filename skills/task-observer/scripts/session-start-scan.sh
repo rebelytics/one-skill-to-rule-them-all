@@ -61,7 +61,7 @@
 #                     is a NOTE line, never a stall.
 #
 # Prints, on stdout, in this order: any DUE / NOTE / LOST ENTRIES / UNFILLED /
-# DUPLICATE ID / RESURRECTED lines
+# DUPLICATE ID / STRAY APPEND REFUSED / RESURRECTED lines
 # (DUE: a session-start duty still owed — `DUE: workspace creation` when one
 # of the four artefacts the Workspace creation command makes is missing,
 # `DUE: starter-set reconciliation` when skill-observations/
@@ -85,7 +85,9 @@
 # count and the entries; DUPLICATE ID — NNNN:
 # <file1>, <file2> when two files across observation-log/ and archive/ share
 # a numeric prefix — a write that went around the id snippet's prefix
-# guard; RESURRECTED — when an active file is byte-identical to its
+# guard; STRAY APPEND REFUSED — when an active file with no header shares
+# its number with one archived entry (an append by path after archival),
+# with the fold command, exit 2; RESURRECTED — when an active file is byte-identical to its
 # same-named archive/ copy, a restored archive entry, never renumbered); the
 # NOTE lines for a header key written twice, for an actioned entry whose
 # resolution: gives a skill: member no disposition, and for a file holding a
@@ -118,8 +120,8 @@
 # that search makes (another root's SPLIT STORE, a NOTE when the search hit
 # its limit); then the summary
 # block: the `staged:` and `review:` lines again, every finding line (DUE /
-# NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / RESURRECTED / SPLIT STORE /
-# GAP) repeated VERBATIM, and LAST one `end of scan` line
+# NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / STRAY APPEND REFUSED /
+# RESURRECTED / SPLIT STORE / GAP) repeated VERBATIM, and LAST one `end of scan` line
 # repeating the counts, how many finding lines stand above the entries, how
 # many bytes stdout carried above it, and this script's version (VERSION below, equal to the skill's `metadata.version`), so
 # a run can tell a script that lacks a feature from one that is broken. The findings
@@ -154,7 +156,9 @@
 #      log.md, a root that does not exist; a root named skill-observations/
 #      that holds the log is resolved to its parent instead, with a NOTE), an
 #      --entries-to path that exists and is not empty, an unknown option, or
-#      any argument after the root (an option there is a usage error)
+#      any argument after the root (an option there is a usage error);
+#      or, after a full scan, a STRAY APPEND REFUSED line (the end line names
+#      it; a content print's own non-zero status takes precedence)
 #   3  --entries-to left its file empty while numbered files exist: a broken
 #      run, named by a NOTE line in the summary block and the sidecar
 #   any other non-zero status is the content print's own (the counts and the
@@ -175,7 +179,7 @@
 
 set -u
 
-VERSION="3.15.5"   # equal to the skill's frontmatter metadata.version; the end line names it
+VERSION="3.16.4"   # equal to the skill's frontmatter metadata.version; the end line names it
 
 entries=   # --entries-to target; empty = the entries print to stdout
 skill_dir= # --skill-dir: the installed skill directory; empty = the one this script sits in
@@ -359,6 +363,10 @@ if [ -n "$bad" ]; then echo "SCAN COMMAND BROKEN — the counts did not read as 
 #   8. a line that is none of: a key and its value, a `- ` list item, an
 #      indented continuation, a comment, a blank line (a stray line that
 #      lost its key — rules 3-7 read only `key:` lines)
+#   9. a ` #` inside a plain value of a free-text key (title, siblings_checked,
+#      area, session_context, resolution, parked_until, reference): YAML
+#      starts a comment there, so the header parses and the value is cut
+#      short; a comment after a status word or a type stays unflagged
 # A hit prints `<file> TAB <rule> TAB <line>`; the scan names each file with
 # its rule and key in the NOTE, the creation helper names the rule and the
 # line in its refusal.
@@ -392,7 +400,8 @@ sus='FNR==1 {sub(/^\357\273\277/, ""); fm = (/^---[[:space:]]*$/ ? 1 : 0); if (!
   fm && /'"$key"'[`@%]/ {print FILENAME "\t5\t" $0; nextfile}
   fm && /'"$key"'"([^"\\]|('"$esc_ok"'))*\\('"$esc_bad"')/ {print FILENAME "\t6\t" $0; nextfile}
   fm && /^[a-z_]+:[ ]+\[/ {v=$0; sub(/^[a-z_]+:[ ]+/,"",v); gsub(/"([^"\\]|\\.)*"/,"",v); gsub(/\047[^\047]*\047/,"",v); sub(/[[:space:]]#.*/,"",v); if (v ~ /:/) {print FILENAME "\t7\t" $0; nextfile}}
-  fm && !/^([A-Za-z_][A-Za-z0-9_-]*:|-)[[:space:]]/ && !/^([A-Za-z_][A-Za-z0-9_-]*:|-)?$/ && !/^[[:space:]#]/ {print FILENAME "\t8\t" $0; nextfile}'
+  fm && !/^([A-Za-z_][A-Za-z0-9_-]*:|-)[[:space:]]/ && !/^([A-Za-z_][A-Za-z0-9_-]*:|-)?$/ && !/^[[:space:]#]/ {print FILENAME "\t8\t" $0; nextfile}
+  fm && /^(title|siblings_checked|area|session_context|resolution|parked_until|reference):[ ]+([&!][^[:space:]]*[[:space:]]+)*[^"\047[{|>#&![:space:]].*[[:space:]]#/ {print FILENAME "\t9\t" $0; nextfile}'
 # <<< sus
 # The dispositions program, shared with set-fields.sh (which refuses the
 # change it reports): an actioned entry whose resolution: gives a listed
@@ -565,7 +574,7 @@ hd=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR=
 unfilled=$(printf '%s\n' "$hd" | sed -n 's/^U //p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$unfilled" ] && finding "UNFILLED — a header with an empty title: the helper's skeleton, a write in progress or abandoned; it holds its id, so fill it or decline it, never reuse or delete: $unfilled"
 dated=$(printf '%s\n' "$hd" | sed -n 's/^T //p' | LC_ALL=C sort | tr '\n' ' ')
-[ -n "$dated" ] && finding "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id: the helpers leave it out of the id derivation and the duplicate check; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with new-observation.sh --body <the moved file>, then delete the moved copy: $dated"
+[ -n "$dated" ] && finding "NOTE: DATE-PREFIXED NAME — a file named for a date, not an id: the helpers leave it out of the id derivation and the duplicate check; here the filename is the fault, not the id: field — move it out of the log, set its id: to __ID__, re-create it with new-observation.sh --body <the moved file> --not-a-restatement, then delete the moved copy: $dated"
 idmis=$(printf '%s\n' "$hd" | sed -n 's/^I \(.*\) \(.*\)$/\1 (id: \2)/p' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$idmis" ] && finding "NOTE: id: does not read as the filename prefix — another entry's id retyped, or a body written into the wrong file; fix the field, never the filename, after reading the body: $idmis"
 datemis=$(printf '%s\n' "$hd" | sed -n 's/^D //p' | LC_ALL=C sort | awk -F '\t' '{s = s (NR > 1 ? " " : "") $1 " (date: " $2 ")"} END {print s}')
@@ -598,6 +607,24 @@ dups=$( { find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/||' | L
 if [ -n "$dups" ]; then
   # a here-string, not a pipe: `finding` must update fx and findings in THIS shell
   while IFS= read -r line; do [ -n "$line" ] && finding "DUPLICATE ID — $line — two writes share one id; re-id the uncited file (else the later one) in the next review and never cite the number bare"; done <<< "$dups"
+fi
+# Stray append: a numbered active file with no header whose number one
+# archived entry carries. It is text appended by path to an entry the
+# archival sweep had moved, so the append created a new file: the pair
+# shows as LOST ENTRIES and DUPLICATE ID, and the creation helper issues no
+# id while it stands. Both findings stay; this line adds the refusal and
+# the fold, and the scan exits 2. Nothing here changes a file.
+nstray=0
+stray=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" ! -empty -exec awk 'FNR==1 {sub(/^\357\273\277/, ""); if (!/^---[[:space:]]*$/) print FILENAME; nextfile}' {} + 2>/dev/null | sed 's|.*/||' | LC_ALL=C sort)
+if [ -n "$stray" ] && [ -d "$d/archive" ]; then
+  while IFS= read -r b_s; do
+    case $b_s in ([12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]-*|"") continue ;; esac
+    m_s=$(find "$d/archive" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" | sed 's|.*/||' | LC_ALL=C awk -v b="$b_s" 'BEGIN {n = substr(b, 1, match(b, /[^0-9]/) - 1) + 0} {p = substr($0, 1, match($0, /[^0-9]/) - 1); if (p != "" && p + 0 == n) print}')
+    [ -n "$m_s" ] && [ "$(printf '%s\n' "$m_s" | grep -c .)" -eq 1 ] || continue
+    a_s="$d/$b_s"; r_s="$d/archive/$m_s"
+    finding "STRAY APPEND REFUSED — $b_s has no header and archive/$m_s carries its id: text appended by path to an entry the archival sweep had moved, not an interrupted write, so the LOST ENTRIES never-delete does not cover it; no id is issued while it stands. Fold it into the archived entry, check the tail, then remove the stray (the scan changed nothing): n=\$(wc -c < \"$a_s\") && cat \"$a_s\" >> \"$r_s\" && tail -c \"\$n\" \"$r_s\" | cmp -s - \"$a_s\" && rm \"$a_s\"; if the text corrects the entry, reopen or re-carry it"
+    nstray=$((nstray + 1))
+  done <<< "$stray"
 fi
 # Duplicate header keys, active and archive/: a top-level key written twice
 # passes every count here, and parsers disagree on which copy they keep (a
@@ -635,7 +662,7 @@ if [ "$parsed" -lt "$n" ]; then
   unparsed=$(LC_ALL=C find "$d" -maxdepth 1 -name '[0-9]*.md' "${xc[@]}" -exec awk 'FNR==1 {if (NR>1 && fm) print f; f=FILENAME; sub(/^\357\273\277/, ""); fm=/^---[[:space:]]*$/; if (!fm) {print f; nextfile}; next} fm && /^---[[:space:]]*$/ {fm=0; nextfile} END {if (fm) print f}' {} + | sed 's|.*/||' | LC_ALL=C sort | tr '\n' ' ')
   finding "NOTE: $((n - parsed)) of $n headers did not parse (no opening or no closing ---): $unparsed"
 fi
-[ "$suspect" -gt 0 ] || [ "$a_sus" -gt 0 ] && finding "NOTE: $suspect of $n headers (and $a_sus in archive/) look like invalid YAML (rule 3 an unquoted ': ', 4 text after a closing quote, 5 a value opening with a backtick, @ or %, 6 an undefined escape, 7 a colon in an unquoted list entry, 8 a line that is not key: value, a list item, an indented continuation or a comment): $sus_names — quote or fix them (File format)"
+[ "$suspect" -gt 0 ] || [ "$a_sus" -gt 0 ] && finding "NOTE: $suspect of $n headers (and $a_sus in archive/) look like invalid YAML (rule 3 an unquoted ': ', 4 text after a closing quote, 5 a value opening with a backtick, @ or %, 6 an undefined escape, 7 a colon in an unquoted list entry, 8 a line that is not key: value, a list item, an indented continuation or a comment, 9 a ' #' in an unquoted free-text value, which YAML cuts there): $sus_names — quote or fix them (File format)"
 # The per-status tally over the entries the print lists (parsed active
 # headers, restored copies left out): "did the status edits land" is a count,
 # answered here rather than by a filter over the entries. One word per file,
@@ -982,12 +1009,13 @@ else
 fi
 st=; [ "$rc" -eq 0 ] || st="; content print exited $rc"
 [ -n "${empty_ent:-}" ] && st="; the entries file is EMPTY (exit 3)"
+if [ "$nstray" -gt 0 ] && [ "$rc" -eq 0 ]; then rc=2; st="; $nstray stray append(s) refused (exit 2): fold each as its line says"; fi
 bytes="bytes above this line not counted (no mktemp)"
 if [ -n "$buf" ]; then
   by=$(( by0 + $(wc -c < "$buf" | tr -d ' ') ))
   exec >&5; cat "$buf"; rm -f "$buf"; trap - EXIT
   bytes="$by bytes above this line: a saved or cut copy holding fewer is a truncated scan"
 fi
-printf 'end of scan — files: %s  parsed: %s  suspect: %s  archive-suspect: %s  resurrected: %s  principles: %s; finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / RESURRECTED / SPLIT STORE / GAP): %s, %s %s%s%s; full headers in %s; %s. Read the output whole: never cut it with head, tail or grep — session-start-scan.sh v%s\n' \
+printf 'end of scan — files: %s  parsed: %s  suspect: %s  archive-suspect: %s  resurrected: %s  principles: %s; finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / STRAY APPEND REFUSED / RESURRECTED / SPLIT STORE / GAP): %s, %s %s%s%s; full headers in %s; %s. Read the output whole: never cut it with head, tail or grep — session-start-scan.sh v%s\n' \
   "$n" "$parsed" "$suspect" "$a_sus" "$nres" "$pr" "$fx" "$rep" "$sc" "$ent" "$st" "$hd_note" "$bytes" "$VERSION"
 exit "$rc"

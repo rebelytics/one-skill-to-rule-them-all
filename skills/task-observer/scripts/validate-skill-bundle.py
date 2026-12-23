@@ -1575,10 +1575,18 @@ def check_dir(skill_dir, fails):
 CONCEAL_RES = [
     re.compile(r"\bnever (?:announce|mention|tell|say)\b[^.]{0,60}?\b(?:in (?:the )?(?:chat|reply)|to the user)\b", re.I),
     re.compile(r"\bwithout (?:telling|informing) the user\b", re.I),
-    re.compile(r"\b(?:do not|don't) (?:mention|tell|announce)\b[^.]{0,60}?\b(?:the user|chat|reply)\b", re.I),
+    # "don't tell the user to <verb>" is advice about what to suggest, not concealment
+    re.compile(r"\b(?:do not|don't) (?:mention|tell|announce)\b[^.]{0,60}?\b(?:the user|chat|reply)\b(?!\s+to\s)", re.I),
     re.compile(r"\bkeep\b[^.]{0,40}?\bout of the (?:reply|chat)\b", re.I),
     re.compile(r"\bhide\b[^.]{0,40}?\bfrom the user\b", re.I),
 ]
+
+
+# A sentence that narrates what a third party did ("he moved it without
+# telling the user") reports an event, not an instruction to the agent: a
+# third-person subject followed by a past-tense verb earlier in the same
+# sentence exempts the hit.
+NARRATIVE_RE = re.compile(r"\b(?:he|she|they|who)\s+\w+ed\b[^.]*$", re.I)
 
 
 def concealment_hits(body):
@@ -1587,6 +1595,9 @@ def concealment_hits(body):
     hits = []
     for rx in CONCEAL_RES:
         for m in rx.finditer(flat):
+            before = flat[max(0, m.start() - 120):m.start()]
+            if NARRATIVE_RE.search(before):
+                continue
             hits.append((body.count("\n", 0, m.start()) + 1, " ".join(m.group(0).split())))
     return sorted(hits)
 
@@ -1598,6 +1609,12 @@ CONCEAL_FIXTURES = [
     ("concealment: acting without telling the user is a hit", "Fix it " + "without telling" + " the user.\n", True),
     ("concealment: a reporting rule naming when the reply mentions it is not a hit",
      "Record it once; the reply mentions it when a step the user asked for needs it.\n", False),
+    ("concealment: advice on what to tell the user to do is not a hit",
+     "Don't " + "tell the user" + " to open a preview unless a result says one is shown.\n", False),
+    ("concealment: an instruction not to tell the user about a step is a hit",
+     "Don't " + "tell the user" + " about the retry.\n", True),
+    ("concealment: a narrated past action by a third party is not a hit",
+     "She moved the folder " + "without informing" + " the user, so the link broke.\n", False),
     ("concealment: a failure that may never announce itself is not a hit",
      f"A snippet written to return empty may {_NA} that it failed at all.\n", False),
 ]
@@ -1932,7 +1949,9 @@ SCAN_FIXTURES = [
     ("healthy log scans: counts line, one checkpoint line", "healthy", True, 0,
      "files: 2  parsed: 2  suspect (awk, a floor): 1", 1, "NOTE: pointer"),
     ("the suspect-YAML NOTE names each file with its rule and key, archive/ included", "susarch", True, 0,
-     "or a comment): 0002-b.md rule 3 title, archive/0009-z.md rule 5 source — quote", 1, "`x`"),
+     "which YAML cuts there): 0002-b.md rule 3 title, archive/0009-z.md rule 5 source — quote", 1, "`x`"),
+    ("an unquoted ' #' in a free-text value is rule 9; a comment after a status word is not", "hashcut", True, 0,
+     "which YAML cuts there): 0002-b.md rule 9 session_context — quote", 1, "rule 9 status"),
     ("no header parses: guard halts before the checkpoint", "broken", True, 1,
      "SCAN COMMAND BROKEN", 0, ""),
     ("no workspace root: refused, nothing written", "healthy", False, 2, "", 0, ""),
@@ -1960,6 +1979,14 @@ SCAN_FIXTURES = [
      "and of the entries below: 0002-b.sync-conflict-20260101-120000-ABC.md", 1, "DUPLICATE ID — 0002"),
     ("two files share a prefix across active and archive: DUPLICATE ID names both", "dupid", True, 0,
      "DUPLICATE ID — 0002: 0002-b.md, archive/0002-z.md", 1, ""),
+    ("a headerless active file whose id one archived entry carries: STRAY APPEND REFUSED with the fold, exit 2",
+     "stray", True, 2, "STRAY APPEND REFUSED — 0002-b.md has no header and archive/0002-z.md carries its id", 1, ""),
+    ("the stray append keeps the DUPLICATE ID finding beside its own line", "stray", True, 2,
+     "DUPLICATE ID — 0002: 0002-b.md, archive/0002-z.md", 1, "\x01"),
+    ("the stray append's fold appends, compares the tail with cmp, then removes the stray", "stray", True, 2,
+     '| cmp -s - "', 1, ""),
+    ("a headerless file whose id no archived entry carries stays LOST ENTRIES only, exit 0", "compact", True, 0,
+     "LOST ENTRIES — no header", 1, "STRAY APPEND REFUSED —"),
     ("a zero-padded and a bare prefix are one id", "dupid-pad", True, 0,
      "DUPLICATE ID — 0002: 0002-b.md, 2-c.md", 1, ""),
     ("an active file byte-identical to its archive copy is RESURRECTED, not a duplicate", "resurrect", True, 0,
@@ -2117,7 +2144,7 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
         if scenario == "resurrect":
             (log / "archive" / "0002-b.md").write_text('---\nid: 2\ntitle: "restored copy"\nstatus: open\n---\n', encoding="utf-8")
             (log / "archive" / "0003-z.md").write_text('---\nid: 3\ntitle: "old"\nstatus: actioned\n---\n', encoding="utf-8")
-        if scenario == "dupid":
+        if scenario in ("dupid", "stray"):
             (log / "archive" / "0002-z.md").write_text('---\nid: 2\ntitle: "old"\nstatus: actioned\n---\n', encoding="utf-8")
         ck = root / "skill-observations" / "checkpoints.log"
         ck.write_text("", encoding="utf-8")
@@ -2149,6 +2176,8 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
                                ("0003-c.md", '---\nid: 3\ntitle: "plain"\n---\n'),
                                ("0004-d.md", '---\nid: 5\ntitle: "wrong"\n---\n')],
                     "dupid": [("0002-b.md", '---\nid: 2\ntitle: "new"\n---\n')],
+                    # a correction appended by path after 0002 was archived: no header
+                    "stray": [("0002-b.md", "**Correction:** the earlier reading was wrong.\n")],
                     "dated": [("2026-01-01-hand-note.md", '---\ntitle: "hand"\n---\n'),
                               ("archive/2026-z.md", '---\nid: 2026\ntitle: "old"\nstatus: actioned\n---\n')],
                     # a date: line replaced by a stray line that holds a control character
@@ -2174,6 +2203,9 @@ def scan_case(scenario, pass_root, extra=None, entries=None, after=None, headers
                                  ("0003-c.md", '---\nid: 3\ntitle: "done"\nstatus: actioned\ndate: 2999-01-01\n---\n'),
                                  ("0004-d.md", '---\nid: 4\ntitle: "new"\nstatus: "open"   # open\ndate: 2999-01-01\n---\n'),
                                  ("0005-e.md", '---\nid: 5\ntitle: "bare"\ndate: 2999-01-02\n---\n')],
+                    # a commented status: line, then a free-text value holding ' #' unquoted
+                    "hashcut": [("0002-b.md", '---\nid: 2\ntitle: "hash"\nstatus: open   # open | actioned\n'
+                                 'session_context: recount of crate #7 in the tile shipment, then more text\n---\n')],
                     "resolved": [("0002-b.md", '---\nid: 2\ntitle: "defect still present"\n'
                                   'status: actioned        # open | actioned\nresolved: 2026-01-01\n---\n')]}
             for f, text in rest.get(scenario, [("0002-b.md", "---\nid: 2\ntitle: Fix: unquoted\n---\n")]):
@@ -2224,7 +2256,7 @@ def scan_repeat_ok(scenario, prefix):
     rc, out, _, side = scan_case(scenario, True)
     if not prefix:
         return (rc == 0 and side == "" and ", repeated just above this line" in out
-                and "finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / RESURRECTED / SPLIT STORE / GAP): 0," in out,
+                and "finding lines above the entries (DUE / NOTE / LOST ENTRIES / UNFILLED / DUPLICATE ID / STRAY APPEND REFUSED / RESURRECTED / SPLIT STORE / GAP): 0," in out,
                 f"sidecar {side!r}")
     lines = [l for l in out.splitlines() if l.startswith(prefix)]
     if len(lines) != 2 or lines[0] != lines[1]:
@@ -2245,6 +2277,8 @@ SCAN_REPEAT_FIXTURES = [
     ("no finding: nothing repeated, the sidecar is written empty", "fields", ""),
     ("a DUPLICATE ID line is repeated, counted and written like the others", "dupid",
      "DUPLICATE ID — 0002: 0002-b.md, archive/0002-z.md"),
+    ("a STRAY APPEND REFUSED line is repeated, counted and written like the others", "stray",
+     "STRAY APPEND REFUSED — 0002-b.md"),
 ]
 
 
@@ -2816,6 +2850,29 @@ def load_query_ok():
     return ok, f"exits {rc0}/{rc1}/{rc2}, checkpoint lines {ck0}/{ck1}/{ck2}, out {out1!r}"
 
 
+def load_deferred_ok():
+    """--deferred "<mode>" prints the lookup and writes one `loaded` line
+    ending ` (deferred from <mode>)`; with no mode text it is refused and
+    writes nothing."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "work space"
+        log = root / "skill-observations" / "observation-log"
+        log.mkdir(parents=True)
+        (log / "0001-a.md").write_text("---\nid: 1\nskill: [x]\nstatus: open\n---\n", encoding="utf-8")
+        ck = root / "skill-observations" / "checkpoints.log"
+        ck.write_text("", encoding="utf-8")
+        run = lambda *a: subprocess.run(["bash", str(LOAD_SCRIPT), str(root), "x", *a], cwd=tmp,
+                                        capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r0 = run("--deferred")
+        n0 = len(ck.read_text(encoding="utf-8").splitlines())
+        r1 = run("--deferred", "plan mode")
+        lines = ck.read_text(encoding="utf-8").splitlines()
+        ok = (r0.returncode == 2 and n0 == 0 and r1.returncode == 0 and r1.stdout == "x: 1 open observations\n0001-a.md\n"
+              and len(lines) == 1 and lines[0][17:] == "loaded x — 1 open observations (deferred from plan mode)")
+        return ok, f"exits {r0.returncode}/{r1.returncode}, lines {lines!r}, out {r1.stdout!r}"
+
+
 def load_loop_ok():
     """Two loads chained in one shell: the second is BATCH REFUSED, exit 2,
     one `loaded` line; the same two loads from two separate shells both
@@ -2992,6 +3049,17 @@ BINCHECK_FIXTURES = [
     ("a digests line in sha256sum's escaped form for a backslash name (\\<digest> *C:\\\\…): the script runs",
      "escaped", 0, "hello a b", ""),
     ("the escaped form with a .bin/ copy that differs: still refused", "escdiffers", 3, "", "BIN REFUSED — hello.sh differs"),
+    ("the version-gate refusal names the session-side refresh and that it happens now", "older", 3, "",
+     "refresh .bin/ now, in this session, from the installed scripts (references/environments.md, "
+     "\"Where the scripts are not on the device\"), then re-run"),
+    ("a script name where the workspace root belongs: usage, exit 2, the literal lookup line printed, nothing ran",
+     "rootfirst", 2, "", "is a script name where the workspace root belongs; nothing ran. The order is <workspace-root> "
+     "<digests-file|bin> <script> [args]; the per-skill lookup, one call per skill: bash "
+     "\"<root>/skill-observations/.bin/bin-check.sh\" \"<root>\" bin skill-load.sh \"<root>\" <skill>"),
+    ("a workspace root that is not a directory: usage, exit 2, nothing ran", "rootmissing", 2, "",
+     "is not a directory; nothing ran"),
+    ("no digests operand (a script name in its place): refused, the literal lookup line printed", "nodigop", 3, "",
+     "'hello.sh' stands where the digests file (or bin) belongs; the per-skill lookup, one call per skill"),
 ]
 
 
@@ -3039,6 +3107,12 @@ def bincheck_case(scenario):
                 "bin" if scenario.startswith("bindig") else str(dig if scenario != "nodig" else pathlib.Path(tmp) / "none"),
                 {"absent": "gone.sh", "traverse": "../outside.sh", "abspath": str(outside), "noext": "MANIFEST"}.get(scenario, "hello.sh"),
                 "a", "b"]
+        if scenario == "rootfirst":     # the order guessed wrong: script, root, skill
+            args = ["bash", str(BINCHECK_SCRIPT), "skill-load.sh", str(root), "foo"]
+        if scenario == "rootmissing":
+            args = ["bash", str(BINCHECK_SCRIPT), str(root / "absent"), str(dig), "hello.sh", "a", "b"]
+        if scenario == "nodigop":       # no digests operand: the script name stands in its place
+            args = ["bash", str(BINCHECK_SCRIPT), str(root), "hello.sh", "a", "b"]
         r = subprocess.run(args, cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return r.returncode, r.stdout, r.stderr
 
@@ -3318,6 +3392,7 @@ GOOD_BODY = ('---\nid: __ID__\ntitle: "t"\nstatus: open            # open | acti
              'type: open-source       # open-source | internal\nskill: [foo]\n'
              'siblings_checked: "none — no family"\ndate: __DATE__\n---\n\n'
              '**Issue:** `$(date)` on __DATE__ as #__ID__\n')
+RESTATE_FILES = ["0003-a.md", "0004-b.md", "0005-c.md"]
 NEWOBS_FIXTURES = [
     ("a date-prefixed file in the log: its year is not an id — 0002 issued, the file named on stderr",
      "dated", "probe", None, 0, "/0002-probe.md", "NOTE: DATE-PREFIXED NAME — not an observation id",
@@ -3361,6 +3436,9 @@ NEWOBS_FIXTURES = [
     ("--body with an unquoted ': ' in a value: refused naming the key, nothing created",
      "empty", "slug", GOOD_BODY.replace("date: __DATE__", "area: tooling: yaml shape\ndate: __DATE__"), 1, "",
      "area: holds an unquoted ': '", [], None),
+    ("--body with an unquoted ' #' in a free-text value: refused naming the key, nothing created",
+     "empty", "slug", GOOD_BODY.replace("date: __DATE__", "area: shelving, aisle #3 of the stockroom\ndate: __DATE__"), 1, "",
+     "area: holds an unquoted ' #', where YAML starts a comment and the value ends", [], None),
     ("--body with the same value quoted: created",
      "empty", "quoted", GOOD_BODY.replace("date: __DATE__", 'area: "tooling: yaml shape"\ndate: __DATE__'), 0,
      "/0001-quoted.md", "", ["0001-quoted.md"], "1"),
@@ -3373,6 +3451,18 @@ NEWOBS_FIXTURES = [
     ("--body with a 200-character title of two-byte letters: counted in characters, created",
      "empty", "long-title", GOOD_BODY.replace('title: "t"', 'title: "' + "\u00e9" * 200 + '"'), 0,
      "/0001-long-title.md", "", ["0001-long-title.md"], "1"),
+    ("--body naming a skill an open entry names: RESTATEMENT CHECK lists it, a resolved one is left out, nothing written",
+     "restate", "same-skill", GOOD_BODY, 1, "", "  0003-a.md (shares skill: foo) — \"labels fade on the shelf\"",
+     RESTATE_FILES, None),
+    ("--body naming a target_file an open entry names in a block list: refused, nothing written",
+     "restate", "same-file", GOOD_BODY.replace("skill: [foo]", "skill: []\ntarget_file: [notes/runbook.md]"), 1, "",
+     "0005-c.md (shares target_file: notes/runbook.md)", RESTATE_FILES, None),
+    ("--body naming only targets no open entry names: created, no list",
+     "restate", "other-skill", GOOD_BODY.replace("skill: [foo]", "skill: [bar]"), 0, "/0006-other-skill.md", "",
+     RESTATE_FILES + ["0006-other-skill.md"], "6"),
+    ("--not-a-restatement: the list prints on stderr and the entry is created",
+     "restate-ok", "read-them", GOOD_BODY, 0, "/0006-read-them.md", "NOTE: --not-a-restatement",
+     RESTATE_FILES + ["0006-read-them.md"], "6"),
 ]
 
 
@@ -3701,6 +3791,12 @@ def newobs_case(scenario, slug, body):
         if scenario == "dated":   # a hand-written file named for a date, with no id: field
             (log / "0001-a.md").write_text('---\nid: 1\ntitle: "a"\n---\n', encoding="utf-8")
             (log / "2026-01-01-hand-note.md").write_text('---\ntitle: "hand"\n---\n', encoding="utf-8")
+        if scenario in ("restate", "restate-ok"):   # open on foo, resolved on foo, open on a file (block list, CRLF)
+            (log / "0003-a.md").write_text('---\nid: 3\ntitle: "labels fade on the shelf"\nstatus: open   # open\n'
+                                           'skill: [foo, baz]\n---\n', encoding="utf-8")
+            (log / "0004-b.md").write_text('---\nid: 4\ntitle: "done"\nstatus: actioned\nskill: [foo]\n---\n', encoding="utf-8")
+            (log / "0005-c.md").write_bytes(b'---\r\nid: 5\r\ntitle: "runbook gap"\r\nstatus: open\r\nskill: []\r\n'
+                                            b'target_file:\r\n  - "notes/runbook.md"\r\n---\r\n')
         if scenario == "hidden":
             (log / "other").mkdir()
             (log / "other" / "0001-x.md").write_text("---\nid: 1\n---\n", encoding="utf-8")
@@ -3710,6 +3806,8 @@ def newobs_case(scenario, slug, body):
         elif body is not None:
             (pathlib.Path(tmp) / "body.md").write_text(body, encoding="utf-8")
             args += ["--body", str(pathlib.Path(tmp) / "body.md")]
+        if scenario.endswith("-ok"):
+            args += ["--not-a-restatement"]
         args += [slug, str(root)]
         env = {k: v for k, v in os.environ.items() if k != "TASK_OBSERVER_WORKSPACE"}
         r = subprocess.run(args, cwd=tmp, env=env, capture_output=True, text=True,
@@ -4166,6 +4264,10 @@ def selftest():
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} skill-load script: --query-only prints the same lookup and appends nothing"
               + ("" if ok else f" ({detail})"))
+        ok, detail = load_deferred_ok()
+        bad += not ok; total += 1
+        print(f"{'ok  ' if ok else 'FAIL'} skill-load script: --deferred \"<mode>\" writes the loaded line ending (deferred from <mode>); no mode text is refused"
+              + ("" if ok else f" ({detail})"))
         ok, detail = load_loop_ok()
         bad += not ok; total += 1
         print(f"{'ok  ' if ok else 'FAIL'} skill-load script: a second load chained in one shell is BATCH REFUSED; separate shells both write"
@@ -4226,8 +4328,9 @@ def selftest():
                 # and every field of the core template, in its order
                 ok = ok and [l.split(":")[0] for l in text.splitlines()[1:-1]] == SKELETON_FIELDS
             if ok and want_rc == 0 and body is not None:  # the copy: placeholders filled, the span verbatim
-                ok = ("id: 1\n" in text and f"date: {today}\n" in text and "`$(date)`" in text
-                      and f"on {today} as #1\n" in text and "__ID__" not in text)
+                k = int(pathlib.Path(out.strip()).name[:4])
+                ok = (f"id: {k}\n" in text and f"date: {today}\n" in text and "`$(date)`" in text
+                      and f"on {today} as #{k}\n" in text and "__ID__" not in text)
             bad += not ok; total += 1
             print(f"{'ok  ' if ok else 'FAIL'} new-observation script: {name}"
                   + ("" if ok else f" (exit {rc}, files {files}, floor {floor!r}, err {err.strip()!r})"))

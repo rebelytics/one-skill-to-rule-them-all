@@ -234,7 +234,16 @@ on the `UNFILLED` line instead — a write in progress (another session's,
 or this one's a moment ago) or an abandoned one; it already holds its id,
 so it is filled or declined the same way, never reused or deleted. A
 header whose `id:` does not read as the filename prefix is named on its
-own `NOTE:` line: fix the field after reading the body, never the name. If the observation can be reconstructed — this session wrote it,
+own `NOTE:` line: fix the field after reading the body, never the name.
+One headerless file is not an interrupted write: one whose number an
+archived entry carries is text appended by path after the archival sweep
+moved that entry, and the append created the file. It shows as LOST ENTRIES
+and DUPLICATE ID together, the helper issues no id while it stands, and the
+scan adds a `STRAY APPEND REFUSED` line naming both files with the fold
+command — append the stray's text to the archived entry, check the tail with
+`cmp`, then remove the stray — and exits 2; it changes no file itself. A
+correction folded that way still reaches no queue: reopen or re-carry the
+entry when the text changes what it says. If the observation can be reconstructed — this session wrote it,
 or the slug and the session record say enough — write the body into
 that file now; otherwise give it a minimal header (`id` from the prefix,
 a `title` naming the slug, `status: declined`, `resolved:` today,
@@ -247,7 +256,8 @@ scan refuses (exit 2) a root with no `skill-observations/observation-log/`
 under it, naming the likely cause — the log's own directory passed as the
 root, a first run, a pre-3.0 `log.md` — and halts (exit 1, `SCAN TOOLS
 MISSING`) when a command it runs is off PATH, or when a count does not read
-as a number. None of the three writes the checkpoint line: a trace with
+as a number; a stray append (above) is refused after a full scan, exit 2
+with the end line naming it. None of the first three writes the checkpoint line: a trace with
 empty counts once recorded a scan that read nothing. One near-miss resolves
 instead of refusing: a root named `skill-observations/` that holds
 `observation-log/` scans its parent, with a `NOTE: root resolved:` line in
@@ -380,6 +390,19 @@ or error branch, count the real inputs that reach it today: zero means
 the input is missing or the branch is unnecessary, and a green unit test
 does not tell the two apart.
 
+**A guard proves a probe can refuse, never that it can discriminate.** An
+empty-result check shows the instrument can say no; a control shows it can
+tell yes from no, and only a pair does that: two inputs from the same object
+through the same pipeline, one that must match and a near-miss that must
+not. Before grepping an index, print its stated organising axis (what one
+entry is keyed by) beside the hit count, and probe it with a term in its
+vocabulary that does not apply to the subject: a hit on that term means the
+index matches words, not the subject. For structured data, print the file's
+shape — top-level type, a sample of keys, one record — beside any count
+taken from it. A refuter registered before the run states the result that
+would fire it; one named after the result has already been read is a
+reading, not a test.
+
 **A claim about how an external system behaves is an instrument reading,
 and gets the same guard — whatever produced it.** Whether it comes from a
 delegated agent's report, from a tool written this session, or from the
@@ -506,6 +529,13 @@ rather than a judgement about whether the moment qualifies, and it lands
 where a run has just found something worth reporting and is most likely to
 stop instead (observed: an unattended run took a permission error on its
 first external write and ended with no report and no entry).
+
+**Text the user must see is the last thing in its turn.** On some
+surfaces the text written before a tool call in the same turn is never
+shown, so a summary followed by one more call — a flush, a reminder armed,
+a message sent — reaches nobody. So the flush a final report triggers runs
+first, the report is written after it, and a turn that owes the user text
+makes no arming or messaging call after the text.
 
 **A finding met while resolving or discussing another observation gets
 its own file in the same turn.** A `resolution:` field, a summary line or

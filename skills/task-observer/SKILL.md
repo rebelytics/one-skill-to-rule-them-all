@@ -5,7 +5,7 @@ license: CC-BY-4.0
 metadata:
   author: Eoghan Henn and contributors
   source: https://github.com/rebelytics/one-skill-to-rule-them-all
-  version: "3.15.5"
+  version: "3.16.4"
   core_max_lines: "600"
 ---
 
@@ -277,9 +277,9 @@ the open observations that name the same target skill at write
 time — never from the session-start scan, which a sibling session's write
 makes stale within minutes (`bash "<skill directory>/scripts/skill-load.sh" "[ABSOLUTE PATH]" <skill-name> --query-only`,
 root first and the option last, which writes no `loaded` line, or `find observation-log -name
-'*.md' -exec grep -l -E "^(skill|target_file):.*<bare-name>" {} +`) and read those titles. If the
-finding is the same one restated — the same rule, the same failure shape, a
-different example — extend the existing entry instead, never a new file
+'*.md' -exec grep -l -E "^(skill|target_file):.*<bare-name>" {} +`) and read those titles; `new-observation.sh --body`
+lists them itself and creates nothing until `--not-a-restatement` says you read them. If the finding is the same one
+restated — the same rule, the same failure shape, a different example — extend the existing entry instead, never a new file
 (`references/observation-log.md`, "Editing an existing observation", holds
 the steps; the `title:` still names the finding in one line).
 
@@ -332,13 +332,13 @@ every write by design is neither: defer, don't retry
 (`references/environments.md`, "A mode that forbids every write by design").
 
 **Deliverable-event flush.** Whenever a unit of work is declared complete
-to a human — a file handed over, a render, a staged skill file, a
+to a human — a file handed over, a render, an artifact published, a staged skill file, a
 completion notification, a final report, a finished todo batch — write any
-pending observation files at that moment; the flush rides on a tool call
-you were making anyway. A subagent hand-back is one too: before launching
-the next subagent or making the integration edit, write an observation for
-any friction it reports, or a `no observations` line. (Why both checkpoints are writes, and why a finding
-met while resolving another gets its own file: `references/observation-scan.md`.)
+pending observation files at that moment; the flush rides on a tool call you were making anyway. Text the user must
+see ends its turn: the flush a final report triggers runs before the report is written, and no tool, arming or
+messaging call follows it. A subagent hand-back is one too: before launching the next subagent or making the integration
+edit, write an observation for any friction it reports, or a `no observations` line. (Why both checkpoints are writes,
+why text ends its turn, and why a finding met while resolving another gets its own file: `references/observation-scan.md`.)
 
 **A failed write to an external system is a flush trigger too** — a tool
 result carrying `permission stream closed`, `permission denied` or a
@@ -484,7 +484,7 @@ preservation — the `reference:` field") when setting `reference:`.
 - [ ] **Confidentiality at logging time:** for `type: open-source` observations,
 the Issue/Improvement fields may reference specifics for context, but the
 Principle must be fully generalised — no client names, domains, or details
-traceable to a real project (full layers: `references/skill-authoring.md`).
+traceable to a real project (full layers, and a project that keeps its own log: `references/skill-authoring.md`).
 A secret is never quoted in any field of any entry, not even in part:
 describe its shape (length, source, which part differed) and point
 `reference:` at where the evidence lives.
@@ -498,8 +498,8 @@ its refusals, the `use_evidence:` insert and the `DECIDED:` title prefix:
 
 ## Referencing Observations
 
-Cite an observation by the `id` field in its frontmatter (= the `NNNN-`
-filename prefix), never a `grep -n` line number; in chat write every surfaced
+Cite an observation by the `id` field in its frontmatter (= the `NNNN-` filename prefix), never a `grep -n` line
+number, and only once a create has printed it — a planned carrier by its slug until then; in chat write every surfaced
 id as `observation NNNN`, never a bare number; one far outside the issued range is a
 line number misread as an id (`references/observation-log.md`, "Referencing observations").
 

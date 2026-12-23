@@ -7,6 +7,7 @@
 #   bash scripts/skill-load.sh <workspace-root> <skill-name>
 #   bash scripts/skill-load.sh <workspace-root> <skill-name> --correct "<reason>"
 #   bash scripts/skill-load.sh <workspace-root> <skill-name> --query-only
+#   bash scripts/skill-load.sh <workspace-root> <skill-name> --deferred "<mode>"
 #
 #   <workspace-root>  the pinned absolute workspace path — the directory that
 #                     holds skill-observations/. Never resolved from the cwd;
@@ -34,6 +35,13 @@
 # for a lookup no Skill call rides with (the restatement check before
 # logging, the lookup before briefing a delegate), where a `loaded` line
 # would record a load that never happened.
+#
+# --deferred "<mode>": the flush of a lookup a write-forbidding mode held back
+# (references/environments.md, "A mode that forbids every write by design"):
+# the same lookup and stdout, and the `loaded` line ends
+# ` (deferred from <mode>)`, so a reader dates the load to the session start.
+# One call per skill, in the first write-capable turn; the batch barrier
+# below applies as to a plain load.
 #
 # TASK_OBSERVER_ROLE=child in the environment (a launcher sets it for a run
 # it starts): the lookup runs as with --query-only, one more line says so,
@@ -64,7 +72,7 @@
 #      the caller checks the parent, the message names both), a pre-3.0
 #      log.md with no observation-log/ beside it, or a
 #      skill name with characters outside [A-Za-z0-9:._/-], an unknown
-#      option, or --correct with no reason, or an argument after --query-only,
+#      option, or --correct or --deferred with no text, or an argument after --query-only,
 #      or more than one skill name (a second name, or a list in one
 #      argument): one call per Skill invocation, in that invocation's batch;
 #      or BATCH REFUSED — a second `loaded` write from the same parent shell
@@ -111,7 +119,7 @@ mode="${3:-}"
 reason="${4:-}"
 
 if [ -z "$root" ] || [ -z "$name" ]; then
-  echo "usage: bash skill-load.sh <workspace-root> <skill-name> [--correct \"<reason>\" | --query-only]" >&2; exit 2
+  echo "usage: bash skill-load.sh <workspace-root> <skill-name> [--correct \"<reason>\" | --query-only | --deferred \"<mode>\"]" >&2; exit 2
 fi
 if [ $# -gt 4 ]; then
   echo "one skill name per call: got $# arguments — run one call per Skill invocation, in that invocation's batch" >&2; exit 2
@@ -121,7 +129,8 @@ case "$mode" in
   ([!-]*) echo "one skill name per call: got a second name '$mode' — run one call per Skill invocation, in that invocation's batch; a lookup no Skill call rides with takes --query-only" >&2; exit 2 ;;
   (--correct) [ -n "$reason" ] || { echo "--correct needs a reason: the refusal or error text" >&2; exit 2; } ;;
   (--query-only) [ -z "$reason" ] || { echo "--query-only takes no argument: got '$reason'" >&2; exit 2; } ;;
-  (*) echo "unknown option '$mode' — the options are --correct \"<reason>\" and --query-only" >&2; exit 2 ;;
+  (--deferred) [ -n "$reason" ] || { echo "--deferred needs the mode that held the write back: --deferred \"plan mode\"" >&2; exit 2; } ;;
+  (*) echo "unknown option '$mode' — the options are --correct \"<reason>\", --query-only and --deferred \"<mode>\"" >&2; exit 2 ;;
 esac
 case "$root" in
   (/*|[A-Za-z]:[/\\]*) ;;
@@ -185,7 +194,7 @@ fi
 last="$root/skill-observations/.skill-load-last"
 now=$(date '+%s')
 pshell=
-if [ -z "$mode" ] && command -v ps >/dev/null 2>&1; then
+if { [ -z "$mode" ] || [ "$mode" = --deferred ]; } && command -v ps >/dev/null 2>&1; then
   pc=$(ps -o comm= -p "$PPID" 2>/dev/null | tr -d ' '); pc=${pc##*/}; pc=${pc#-}
   case "$pc" in (bash|sh|zsh|dash|ksh) pshell=$PPID ;; esac
 fi
@@ -252,7 +261,8 @@ printf '%s: %s open observations\n' "$name" "$count"
 [ -n "$matches" ] && printf '%s\n' "$matches"
 [ "$mode" = "--query-only" ] && exit 0
 
-printf '%s loaded %s — %s open observations\n' "$(date '+%F %H:%M')" "$name" "$count" \
+sfx=; [ "$mode" = --deferred ] && sfx=" (deferred from $(printf '%s' "$reason" | tr '\r\n' '  '))"
+printf '%s loaded %s — %s open observations%s\n' "$(date '+%F %H:%M')" "$name" "$count" "$sfx" \
   >> "$root/skill-observations/checkpoints.log"
 [ -n "$pkey" ] && printf '%s %s\n' "$pkey" "$now" > "$last" 2>/dev/null
 exit 0

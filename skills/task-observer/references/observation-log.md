@@ -256,7 +256,9 @@ The scan's `suspect` count is the early warning: it reports headers that
 look invalid by shape — an unquoted `: `, text after a closing quote
 (either style), a value opening with a backtick, `@` or `%`, an escape a
 double-quoted YAML string does not define (`\x`, `\u`, `\U` need 2, 4
-and 8 hex digits) — beside the file count, for the active directory and
+and 8 hex digits), a ` #` inside an unquoted free-text value (YAML starts
+a comment there, so the header parses and the value is silently cut short;
+a comment after a status word stays unflagged) — beside the file count, for the active directory and
 for `archive/`, and its NOTE names each such file with the rule and key
 it tripped, so a log drifting into this state announces itself at
 session start rather than at the review that trips over it (the rules,
@@ -420,7 +422,7 @@ The snippet leaves the derived number in `$next_id` and the target path in
 `$f`; append `printf '%04d\n' "$next_id"` if you also want the filename
 prefix echoed.
 
-**`bash scripts/new-observation.sh [--body <file>] <slug> [workspace-root]` is
+**`bash scripts/new-observation.sh [--body <file>] [--not-a-restatement] <slug> [workspace-root]` is
 this snippet as one command.** It performs the same steps in the same order —
 sweep, id, prefix guard, noclobber create, floor write — plus one the inline
 snippet lacks: before the prefix guard it claims the number with a noclobber
@@ -434,7 +436,12 @@ retype it and a scan that meets the file mid-write reports it UNFILLED (a
 header with an empty `title:`), never LOST; `--body <file>` builds the filled
 copy beside it and renames it into place, so the file holds the skeleton or
 the whole body, never a part, and a `NOTE:` on stderr names a body whose `id:`
-is not the one issued. It takes the pinned workspace root as its second
+is not the one issued. Before any write, `--body` runs the core's
+restatement check itself: it lists the open entries whose `skill:` or
+`target_file:` shares a member with the body's (`RESTATEMENT CHECK`, file
+and title each) and creates nothing until the caller re-runs with
+`--not-a-restatement`, having read them and found none is this finding; a
+check the caller runs before the write is one it can skip. It takes the pinned workspace root as its second
 argument or from `TASK_OBSERVER_WORKSPACE`, refuses a relative root, a
 malformed slug or a missing `observation-log/archive/` (halt and re-probe;
 never recreate from a writer), and prints the created path on stdout. Where it
@@ -451,7 +458,7 @@ claimed or created. The renumber: keep the number on the file that is cited
 (weekly-review.md, Step 1), else on the earlier one (by `date:`); move the
 other out of the listing by renaming it with a leading dot, which no
 `[0-9]*.md` glob sees; set its `id:` to `__ID__`; re-create it with
-`--body <the moved file>` (a resolved entry, which the body check refuses, is
+`--body <the moved file> --not-a-restatement` (a resolved entry, which the body check refuses, is
 re-created without `--body` and filled in place); then delete the moved copy
 and note the old number in the new body. One `rename<TAB><file><TAB>next` line
 through `scripts/set-fields.sh` does the same in one step, with no delete: the
@@ -693,7 +700,10 @@ uncovered remainder leaves every queue, because the entry is marked resolved.
 Core rule (How to Log); re-read first — a parallel review may have resolved it
 — and never rewrite a file you don't own. Append an instance with
 `scripts/extend-observation.sh`, never a redirect onto a remembered path: it
-finds the entry by id and refuses an archived or resolved one.
+finds the entry by id and refuses an archived or resolved one. A redirect
+onto the path of an entry the sweep has since archived creates a headerless
+file under its number; the scan refuses it with the fold command
+(`observation-scan.md`, "An empty scan over a non-empty log is a broken command").
 
 **Changing fields** (core, "Changing an existing observation") goes through
 `scripts/set-fields.sh` (its refusals: below); a `use_evidence:` line is
@@ -953,6 +963,12 @@ sequence contiguous across both directories (`weekly-review.md`).
 From the core: an id must fall inside the range across `observation-log/`,
 `archive/` and `.id-floor`; one far outside it is a line number misread as an
 id.
+
+**An id is cited only after its create printed it.** A run that plans
+several carriers creates each before writing any text that cites it — a
+`resolution:`, a reply draft, a summary, another entry's body — or cites
+it by slug until the create has printed its id: a planned id is a guess at
+the counter, and another writer can take the number first.
 
 Rules: core, Referencing Observations. In chat, every surfaced id reads
 `observation NNNN` — in a review offer, a checkpoint summary, a status
