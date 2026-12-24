@@ -15,7 +15,8 @@
 #       set<TAB><file><TAB><key><TAB><value>
 #                     the header's one `key:` line becomes `key: <value>`;
 #                     <value> is the YAML text exactly as it is to be
-#                     written, so a prose value carries its double quotes
+#                     written, so a prose value carries its double quotes;
+#                     it holds no tab: a line with a fifth field is refused
 #       rename<TAB><file><TAB>next
 #                     the entry takes a fresh id from the counter (as the
 #                     creation helper issues one); its filename prefix and
@@ -189,11 +190,11 @@ no() { refuse="$refuse  $1"$'\n'; }
 # One normalised line per operation: op TAB file TAB key TAB value.
 LC_ALL=C awk -F '\t' -v OFS='\t' '
   /^[[:space:]]*$/ || /^#/ {next}
-  $1 == "set"    && NF >= 4 && $2 != "" && $3 ~ /^[a-z_]+$/ {v = $0; for (i = 1; i <= 3; i++) sub(/^[^\t]*\t/, "", v); print "set", $2, $3, v; next}
+  $1 == "set"    && NF == 4 && $2 != "" && $3 ~ /^[a-z_]+$/ {print "set", $2, $3, $4; next}
   $1 == "rename" && NF == 3 && $2 != "" && $3 == "next" {print "rename", $2, "", ""; next}
   {print "bad", NR, "-", $0}' "$plan" > "$t/ops"   # no empty field: a tab IFS collapses two tabs into one
 while IFS="$(printf '\t')" read -r op f k v; do
-  case $op in (bad) no "plan line $f is not 'set<TAB>file<TAB>key<TAB>value' or 'rename<TAB>file<TAB>next': $v" ;; esac
+  case $op in (bad) no "plan line $f is not 'set<TAB>file<TAB>key<TAB>value' or 'rename<TAB>file<TAB>next' (a value holds no tab): $v" ;; esac
 done < "$t/ops"
 [ -s "$t/ops" ] || no "the plan holds no operation"
 cut -f 2 "$t/ops" | grep -v '^[0-9]*$' | awk '!s[$0]++' > "$t/files"   # each named file once, in plan order
